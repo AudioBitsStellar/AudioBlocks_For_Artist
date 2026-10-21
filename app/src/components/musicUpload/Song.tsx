@@ -71,6 +71,7 @@ const Song = () => {
   const [mintableSongId, setMintableSongId] = useState<string | null>(null);
   const [uploadStartedAt, setUploadStartedAt] = useState<number | null>(null);
   const [retryCount, setRetryCount] = useState(0);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const lastMilestoneRef = useRef(0);
   const [isMinting, setIsMinting] = useState(false);
@@ -95,6 +96,8 @@ const Song = () => {
   const pauseRequestedRef = useRef(false);
   const retryInProgressRef = useRef(false);
   const uploadedChunksRef = useRef<number[]>([]);
+  // Guards against double-clicking Retry while a retry is still running.
+  const retryInProgressRef = useRef(false);
 
   const { useFinalizeUpload, useUploadChunk, useUploadCover, useTranscribeLyrics } =
     useUploadServices();
