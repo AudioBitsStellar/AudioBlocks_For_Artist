@@ -6,81 +6,219 @@ on:
   pull_request:
     branches: [main]
 
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        node-version: [18.x]
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Use Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: ${{ matrix.node-version }}
-          cache: "npm"
-
-      - name: Install dependencies
-        working-directory: app
-        run: npm install
-
-      - name: Lint
-        working-directory: app
-        run: npm run lint --silent
-
-      - name: Type check
-        working-directory: app
-        run: npx tsc --noEmit -p tsconfig.json
-
-      - name: Run tests
-        working-directory: app
-        run: npm run test --silent
-name: CI
-
-on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
+# Cancel in-progress runs for the same branch/PR to save CI minutes.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  unit-and-accessibility:
-    name: Unit tests + Accessibility audit
+  # ── 1. Lint ──────────────────────────────────────────────────────────────────
+  lint:
+    name: Lint
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: app
+        working-directory: ./app
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout code
+        uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version-file: ".nvmrc"
           cache: npm
           cache-dependency-path: app/package-lock.json
 
       - name: Install dependencies
         run: npm ci
 
-      - name: Type check
-        run: npm run type-check || npx tsc --noEmit
-
-      - name: Lint
+      - name: Run ESLint
         run: npm run lint
 
-      - name: Unit tests (including accessibility audits)
-        run: npx vitest run --reporter=verbose --reporter=json --outputFile=test-results/results.json
-        env:
-          CI: true
+      - name: Check formatting (Prettier)
+        run: npx prettier --check "src/**/*.{ts,tsx,json,md}"
 
-      - name: Upload test results as artifact
-        if: always()
-        uses: actions/upload-artifact@v4
+  # ── 2. Type-check ────────────────────────────────────────────────────────────
+  typecheck:
+    name: Type-check
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./app
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
         with:
-          name: test-results
-          path: app/test-results/
-          retention-days: 14
+          node-version-file: ".nvmrc"
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run TypeScript type-check
+        run: npx tsc --noEmit
+
+  # ── 3. Generated API types (#748) ───────────────────────────────────────────
+  api-types:
+    name: API types drift
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./app
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: ".nvmrc"
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Fails when src/types/generated/api.ts was not regenerated after a
+      # docs/openapi.yaml change.
+      - name: Check generated API types
+        run: npm run api:types:check
+
+      # Fails when the vendored spec no longer matches the backend repo.
+      - name: Check backend OpenAPI snapshot
+        run: npm run api:spec:check
+
+      - name: Validate mock fixtures against OpenAPI
+        run: npm run api:fixtures:check
+
+  # ── 4. Unit tests ────────────────────────────────────────────────────────────
+  test:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./app
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: ".nvmrc"
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run blocking axe accessibility audits
+        run: npm run test -- --run --testPathPattern="Accessibility|a11y" --reporter=verbose
+
+      - name: Run unit tests
+        run: npm run test:coverage -- --reporter=verbose
+
+  # ── 5. Build ─────────────────────────────────────────────────────────────────
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    needs: [lint, typecheck, test]
+    defaults:
+      run:
+        working-directory: ./app
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: ".nvmrc"
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build Next.js application
+        run: npm run build
+
+      - name: Check production JavaScript budgets
+        run: npm run perf:budgets
+
+  # ── 6. Storybook build ───────────────────────────────────────────────────────
+  storybook:
+    name: Storybook build
+    runs-on: ubuntu-latest
+    needs: [lint, typecheck]
+    defaults:
+      run:
+        working-directory: ./app
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: ".nvmrc"
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build Storybook
+        run: npm run storybook:build
+
+  # ── 7. Docker build (when Dockerfile or next.config changes) ──────────────────
+  docker-build:
+    name: Docker build
+    runs-on: ubuntu-latest
+    needs: [build]
+    # Only run when Docker or Next.js config changes, or on main branch.
+    if: |
+      github.ref == 'refs/heads/main' ||
+      contains(github.event.pull_request.files.*.name, 'Dockerfile') ||
+      contains(github.event.pull_request.files.*.name, 'docker-compose') ||
+      contains(github.event.pull_request.files.*.name, 'next.config.ts')
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Docker image (runner target)
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: ./Dockerfile
+          target: runner
+          tags: audioblocks:latest
+          load: true
+          # Don't push; verify build succeeds and export to local daemon for Trivy scan.
+          push: false
+
+      # ── 7. Container Vulnerability Scan (Trivy) (OPS-06) ─────────────────────
+      - name: Run Trivy vulnerability scanner
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: audioblocks:latest
+          format: "table"
+          exit-code: "0"
+          ignore-unfixed: true
+          vuln-type: "os,library"
+          severity: "CRITICAL,HIGH"

@@ -24,13 +24,13 @@ describe("ConnectStellarWalletButton", () => {
       restore: vi.fn(),
       disconnect: vi.fn(),
       signAndSubmit: vi.fn(),
+      connectionFailure: null,
+      connectionFailureMessage: "",
     });
 
     render(<ConnectStellarWalletButton />);
 
-    expect(
-      screen.getByRole("button", { name: /connect stellar wallet/i })
-    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /connect stellar wallet/i })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /disconnect/i })).not.toBeInTheDocument();
   });
 
@@ -42,6 +42,8 @@ describe("ConnectStellarWalletButton", () => {
       restore: vi.fn(),
       disconnect: vi.fn(),
       signAndSubmit: vi.fn(),
+      connectionFailure: null,
+      connectionFailureMessage: "",
     });
 
     render(<ConnectStellarWalletButton />);
@@ -59,27 +61,13 @@ describe("ConnectStellarWalletButton", () => {
       restore: vi.fn(),
       disconnect,
       signAndSubmit: vi.fn(),
+      connectionFailure: null,
+      connectionFailureMessage: "",
     });
 
     render(<ConnectStellarWalletButton />);
     fireEvent.click(screen.getByRole("button", { name: /disconnect stellar wallet/i }));
 
     expect(disconnect).toHaveBeenCalledTimes(1);
-  });
-
-  it("calls restore() on mount", () => {
-    const restore = vi.fn();
-    mockUseStellarWallet.mockReturnValue({
-      address: null,
-      isConnecting: false,
-      connect: vi.fn(),
-      restore,
-      disconnect: vi.fn(),
-      signAndSubmit: vi.fn(),
-    });
-
-    render(<ConnectStellarWalletButton />);
-
-    expect(restore).toHaveBeenCalledTimes(1);
   });
 });

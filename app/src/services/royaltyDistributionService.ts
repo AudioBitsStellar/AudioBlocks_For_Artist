@@ -6,22 +6,20 @@
  * frontend never handles partial payouts manually.
  */
 
-import { ARTIST_ONCHAIN_ENDPOINTS, SONG_ONCHAIN_ENDPOINTS } from "@/api/api-endpoint";
 import { usePost } from "@/api/queryClient";
 import { useHandleError, useHandleSuccess } from "@/hooks/useToastHandler";
 import type { RoyaltySplitEntry } from "@/types/royalty";
+import type {
+  ApiEnvelope,
+  PreparedTransaction,
+  SubmitRoyaltySplitResponse,
+} from "@/types/api";
+
+// Response types live in the central `@/types/api` module (#140); re-exported
+// here so existing imports from this service keep working.
+export type { RoyaltyDistribution, SubmitRoyaltySplitResponse } from "@/types/api";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
-
-interface PreparedTransaction {
-  xdr: string;
-  networkPassphrase: string;
-}
-
-interface ApiEnvelope<T> {
-  success: boolean;
-  data: T;
-}
 
 /** Request to prepare a royalty split setup transaction. */
 export interface PrepareRoyaltySplitRequest {
@@ -33,30 +31,7 @@ export interface PrepareRoyaltySplitRequest {
 export interface SubmitRoyaltySplitRequest {
   songId: string;
   signedXdr: string;
-}
-
-/** Response after submitting a royalty split transaction. */
-export interface SubmitRoyaltySplitResponse {
-  txHash: string;
-  songId: string;
-  splitId: string;
-  recipients: Array<{
-    address: string;
-    basisPoints: number;
-  }>;
-}
-
-/** A royalty distribution record. */
-export interface RoyaltyDistribution {
-  songId: string;
-  splitId: string;
-  recipients: Array<{
-    address: string;
-    basisPoints: number;
-    sharePercentage: number;
-  }>;
-  totalBasisPoints: number;
-  createdAt: string;
+  idempotencyKey?: string;
 }
 
 /** Request to fetch royalty distribution for a song. */
@@ -127,6 +102,10 @@ export const useRoyaltyDistributionService = () => {
     usePost<ApiEnvelope<SubmitRoyaltySplitResponse>, SubmitRoyaltySplitRequest>(
       ROYALTY_ENDPOINTS.submitSplit(""),
       {
+        requestBody: ({ songId, signedXdr }) => ({ songId, signedXdr }),
+        requestHeaders: ({ idempotencyKey }) => ({
+          "Idempotency-Key": idempotencyKey ?? crypto.randomUUID(),
+        }),
         onSuccess: () => handleSuccess("Royalty split configured on-chain!"),
         onError: (error) =>
           handleError(error.message || "Failed to submit royalty split transaction."),
@@ -143,8 +122,7 @@ export const useRoyaltyDistributionService = () => {
     usePost<ApiEnvelope<PreparedTransaction>, UpdateRoyaltySplitRequest>(
       ROYALTY_ENDPOINTS.updateSplit("", ""),
       {
-        onError: (error) =>
-          handleError(error.message || "Failed to prepare royalty split update."),
+        onError: (error) => handleError(error.message || "Failed to prepare royalty split update."),
       }
     );
 

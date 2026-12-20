@@ -1,50 +1,36 @@
+import { featureFlags } from "@/lib/featureFlags";
 import { ANALYTICS_ENDPOINTS } from "@/api/api-endpoint";
 import { useGet } from "@/api/queryClient";
+import { DASHBOARD_CACHE, DASHBOARD_QUERY_KEYS } from "@/api/cachePolicy";
+import type {
+  AgeDemographic,
+  AnalyticsData,
+  AnalyticsInsights,
+  AnalyticsResponse,
+  AnalyticsSummary,
+  AnalyticsSummaryResponse,
+  DemographicsData,
+  DeviceDemographic,
+  GenderDemographic,
+  GeographicData,
+  PlayTrendData,
+} from "@/types/api";
 
-export interface AnalyticsSummary {
-  totalPlays: number;
-  uniqueListeners: number;
-  engagementRate: number;
-  growthPercentage: number;
-  engagementTrendPercentage?: number;
-  listenerGrowthPercentage?: number;
-}
-
-export interface PlayTrendData {
-  date: string;
-  plays: number;
-}
-
-export interface GeographicData {
-  country: string;
-  region: string;
-  plays: number;
-}
-
-export interface AnalyticsData {
-  summary: AnalyticsSummary;
-  playTrends: PlayTrendData[];
-  geographicDistribution: GeographicData[];
-  period: "last30days" | "last90days";
-  insights?: AnalyticsInsights;
-}
-
-export interface AnalyticsInsights {
-  peakListeningHours: string;
-  topPerformingTrackPlays: number;
-  topPerformingTrackGrowthPercentage: number;
-  listenerRetentionPercentage: number;
-}
-
-export interface AnalyticsResponse {
-  success: boolean;
-  data: AnalyticsData;
-}
-
-export interface AnalyticsSummaryResponse {
-  success: boolean;
-  data: AnalyticsSummary;
-}
+// Response types live in the central `@/types/api` module (#140); re-exported
+// here so existing imports from this service keep working.
+export type {
+  AgeDemographic,
+  AnalyticsData,
+  AnalyticsInsights,
+  AnalyticsResponse,
+  AnalyticsSummary,
+  AnalyticsSummaryResponse,
+  DemographicsData,
+  DeviceDemographic,
+  GenderDemographic,
+  GeographicData,
+  PlayTrendData,
+} from "@/types/api";
 
 const generateStablePlayTrends = (days: number): PlayTrendData[] => {
   const firstDate = Date.UTC(2026, 4, 3);
@@ -74,6 +60,26 @@ const mockGeographicData: GeographicData[] = [
   { country: "Netherlands", region: "Europe", plays: 520 },
 ];
 
+const mockDemographicsData: DemographicsData = {
+  age: [
+    { range: "18-24", percentage: 38 },
+    { range: "25-34", percentage: 42 },
+    { range: "35-44", percentage: 12 },
+    { range: "45-54", percentage: 5 },
+    { range: "55+", percentage: 3 },
+  ],
+  gender: [
+    { category: "Female", percentage: 48 },
+    { category: "Male", percentage: 46 },
+    { category: "Non-binary / Other", percentage: 6 },
+  ],
+  device: [
+    { device: "Mobile App", percentage: 65 },
+    { device: "Desktop / Web", percentage: 25 },
+    { device: "Smart Speakers", percentage: 10 },
+  ],
+};
+
 export function getAnalyticsData(period: "last30days" | "last90days"): AnalyticsData {
   const playTrends = period === "last30days" ? STABLE_PLAY_TRENDS_30 : STABLE_PLAY_TRENDS_90;
   const totalPlays = playTrends.reduce((sum, trend) => sum + trend.plays, 0);
@@ -88,7 +94,10 @@ export function getAnalyticsData(period: "last30days" | "last90days"): Analytics
       listenerGrowthPercentage: 14.7,
     },
     playTrends,
-    geographicDistribution: mockGeographicData,
+    geographicDistribution: featureFlags.useMockListenerAnalytics ? mockGeographicData : [],
+    demographics: featureFlags.useMockListenerAnalytics
+      ? mockDemographicsData
+      : { age: [], gender: [], device: [] },
     period,
     insights: {
       peakListeningHours: "7 PM and 11 PM local time, with a secondary peak around 12 PM",
@@ -103,20 +112,22 @@ export function getAnalyticsSummary(): AnalyticsSummary {
   return getAnalyticsData("last30days").summary;
 }
 
-export const ANALYTICS_QUERY_KEY = ["get-artist-analytics"];
-export const ANALYTICS_SUMMARY_QUERY_KEY = ["get-artist-analytics-summary"];
+export const ANALYTICS_QUERY_KEY = DASHBOARD_QUERY_KEYS.analytics;
+export const ANALYTICS_SUMMARY_QUERY_KEY = DASHBOARD_QUERY_KEYS.analyticsSummary;
 
 const useAnalyticsServices = () => {
   const useGetAnalyticsData = (
     period: "last30days" | "last90days" = "last30days",
-    enabled: boolean = true
+    enabled: boolean = true,
+    initialData?: AnalyticsResponse
   ) => {
     return useGet<AnalyticsResponse>(
       [...ANALYTICS_QUERY_KEY, period],
       ANALYTICS_ENDPOINTS.DATA(period),
       {
         enabled,
-        staleTime: 1000 * 60,
+        staleTime: DASHBOARD_CACHE.analytics,
+        initialData: period === "last30days" ? initialData : undefined,
       }
     );
   };
@@ -127,7 +138,7 @@ const useAnalyticsServices = () => {
       ANALYTICS_ENDPOINTS.SUMMARY,
       {
         enabled,
-        staleTime: 1000 * 60,
+        staleTime: DASHBOARD_CACHE.analytics,
       }
     );
   };

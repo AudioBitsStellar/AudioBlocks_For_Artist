@@ -1,9 +1,11 @@
 import { useEffect, useRef } from "react";
 import { USER_ENDPOINTS } from "@/api/api-endpoint";
 import { useGet, usePut } from "@/api/queryClient";
+import { DASHBOARD_CACHE, DASHBOARD_QUERY_KEYS } from "@/api/cachePolicy";
 import { useHandleError, useHandleSuccess } from "@/hooks/useToastHandler";
 import { extractApiError, ApiError } from "@/api/axios";
 import { updateProfilePayload, AuthUser } from "@/types";
+import type { ProfileResponse } from "@/types/api";
 
 /**
  * Normalizes an unknown error into the `ApiError` shape we standardize on.
@@ -25,6 +27,55 @@ import { updateProfilePayload, AuthUser } from "@/types";
  * helper (or its equivalent idempotency guard) into `app/src/api/axios.ts`
  * so all services benefit from a single source of truth.
  */
+export interface MappedArtistProfile {
+  id: string;
+  username: string;
+  name: string;
+  email: string;
+  bio: string;
+  profileImage: string;
+  website: string;
+  twitter: string;
+  stellarPublicKey: string;
+  stellarArtistId: string;
+  stellarArtistTokenId: string;
+  isVerified: boolean;
+  verificationStatus: "unverified" | "pending" | "verified";
+  createdAt: string;
+}
+
+/**
+ * Maps the backend user profile response (from GET /api/users/profile or GET /api/account/profile)
+ * to the dashboard's profile type, including Stellar fields and verification status.
+ */
+export function mapBackendUserProfile(response: unknown): MappedArtistProfile {
+  const raw =
+    response && typeof response === "object" && "data" in response
+      ? (response as { data: any }).data
+      : response && typeof response === "object" && "user" in response
+        ? (response as { user: any }).user
+        : (response as any) || {};
+
+  const isVerified = Boolean(raw.isVerified ?? raw.emailVerified ?? false);
+
+  return {
+    id: raw.id || "",
+    username: raw.username || "",
+    name: raw.name || "",
+    email: raw.email || "",
+    bio: raw.bio || "",
+    profileImage: raw.profileImage || raw.profileImageUrl || raw.avatarIpfsHash || "",
+    website: raw.website || "",
+    twitter: raw.twitter || raw.twitterUsername || "",
+    stellarPublicKey: raw.stellarPublicKey || raw.walletAddress || "",
+    stellarArtistId: raw.stellarArtistId || "",
+    stellarArtistTokenId: raw.stellarArtistTokenId || "",
+    isVerified,
+    verificationStatus: raw.verificationStatus || (isVerified ? "verified" : "unverified"),
+    createdAt: raw.createdAt || new Date().toISOString(),
+  };
+}
+
 function normalizeError(error: unknown): ApiError {
   if (
     error !== null &&
@@ -49,8 +100,9 @@ const useArtistServices = () => {
   const handleError = useHandleError();
 
   /**
-   * Fetches the signed-in artist's profile. Not cached (`staleTime: 0`) — the
-   * profile is refetched on every mount since it may change from other tabs/devices.
+   * Fetches the signed-in artist's profile. A server-prefetched profile is kept
+   * fresh briefly to avoid an immediate duplicate request; without one, the
+   * profile is refetched on every mount.
    *
    * Errors from the GET are normalized to the `ApiError` shape produced by
    * `normalizeError` (issue #104) and surfaced through `useHandleError`,
@@ -59,14 +111,20 @@ const useArtistServices = () => {
    * toast fires at most once per failed response value.
    *
    * @param enabled - Whether the query should run.
+   * @param initialData - Optional profile response fetched by the Server Component.
    * @returns A React Query result: `{ data: { user: AuthUser } | undefined, isLoading, isError, error, refetch, ... }`.
    * @throws Never throws directly — failures surface via the returned `error`/`isError` fields and a single toast per failure.
    */
-  const useGetArtistProfile = (enabled: boolean) => {
-    const query = useGet<{ user: AuthUser }>(["get-artist-profile"], `${USER_ENDPOINTS.PROFILE}`, {
-      enabled,
-      staleTime: 0,
-    });
+  const useGetArtistProfile = (enabled: boolean, initialData?: ProfileResponse) => {
+    const query = useGet<ProfileResponse>(
+      DASHBOARD_QUERY_KEYS.profile,
+      `${USER_ENDPOINTS.PROFILE}`,
+      {
+        enabled,
+        staleTime: initialData ? 30_000 : DASHBOARD_CACHE.profile,
+        initialData,
+      }
+    );
 
     // Track the last error fingerprint we already toasted so React Query
     // background refetches (window focus / mount) for the same failure

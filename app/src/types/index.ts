@@ -1,5 +1,7 @@
 // API Response types
-export interface AxiosResponse<T = any> {
+import type { TrackVisibility } from "@/services/trackVisibilityService";
+
+export interface AxiosResponse<T = unknown> {
   success: boolean;
   data?: T;
   message?: string;
@@ -23,6 +25,12 @@ export interface UploadSong {
   description: string;
   genre: string;
   composer: string;
+  /** Chosen in the upload form (#458); absent on drafts saved before it existed. */
+  visibility?: TrackVisibility;
+  lyrics?: string;
+  language?: string;
+  lyricsRightsConfirmed?: boolean;
+  tags?: string[];
 }
 export interface UploadCoverResponse {
   cover: File | string;
@@ -55,6 +63,8 @@ export interface RegisterEmailPayload {
 export interface LoginEmailPayload {
   email: string;
   password: string;
+  /** Second factor when retrying a login with a recovery code (#518). */
+  recoveryCode?: string;
 }
 
 export interface AuthUser {
@@ -63,11 +73,31 @@ export interface AuthUser {
   role: string;
   username?: string;
   name?: string;
+  /** See the note on `AuthUser` in `./api.ts` — optional until the backend returns it. */
+  emailVerified?: boolean;
+  /** Whether the account has two-factor authentication on (#518). */
+  twoFactorEnabled?: boolean;
+  aiStudioEnabled?: boolean;
 }
 
 export interface AuthResponse {
   user: AuthUser;
   token: string;
+  /** Renews the access token. Absent when the backend does not issue one (#521). */
+  refreshToken?: string;
+}
+
+/**
+ * Result of `POST /auth/login-email`. For an account with two-factor
+ * authentication the backend returns a challenge instead of a session, and the
+ * client completes it with the partial token (#518).
+ */
+export interface LoginEmailResponse {
+  user?: AuthUser;
+  token?: string;
+  refreshToken?: string;
+  twoFactorRequired?: boolean;
+  partialToken?: string;
 }
 
 export interface EarningsDataPoint {
@@ -296,4 +326,23 @@ export interface LoyaltyProgramConfig {
   pointsPerEvent: number;
   referralBonusPoints: number;
   tiers: RewardTierConfig[];
+}
+
+export interface EventTicket {
+  id: string;
+  attendeeName: string;
+  tier: string;
+  purchasedAt: string;
+}
+
+export interface CheckInResult {
+  ticketId: string;
+  status: "valid" | "invalid" | "already_checked_in";
+  attendeeName?: string;
+}
+
+export interface CheckInStats {
+  total: number;
+  checkedIn: number;
+  remaining: number;
 }

@@ -36,7 +36,26 @@ browser bundle — never put a secret behind that prefix.
 | `NEXT_PUBLIC_STELLAR_NETWORK_PASSPHRASE` | For on-chain features | Stellar network passphrase used when building/signing Soroban transactions. Must match the network your backend and Freighter are pointed at. | `"Test SDF Network ; September 2015"` (testnet) or `"Public Global Stellar Network ; September 2015"` (mainnet) |
 | `NEXT_PUBLIC_STELLAR_RPC_URL` | For on-chain features | Stellar Horizon / RPC endpoint for reading chain state. | `https://horizon-testnet.stellar.org` (testnet), `https://horizon.stellar.org` (mainnet), or a self-hosted RPC URL |
 | `NEXT_PUBLIC_ANALYTICS_WRITE_KEY` | No | Write key for the analytics pipeline (see `src/lib/ANALYTICS.md`). When empty, analytics calls are no-ops. | Provider write-key string, or empty to disable |
-| `NEXT_PUBLIC_USE_MOCK_DATA` | No | Serve bundled mock fixtures instead of calling the real API — useful for UI work without a backend. | `"true"` or `"false"` (default `false`) |
+| `NEXT_PUBLIC_USE_MOCK_DATA` | No | Serve bundled mock fixtures instead of calling the real API — useful for UI work without a backend. Read only through `featureFlags` (see [Sample data](#sample-data)). | `"true"` or `"false"` (default `false`) |
+
+### Sample data
+
+While surfaces move to real APIs one at a time (#52), each has its own
+`featureFlags.useMock*` flag in `app/src/lib/featureFlags.ts`. For now they all
+follow `NEXT_PUBLIC_USE_MOCK_DATA`.
+
+- **Flags are the only switch.** Components never read the variable directly.
+  They load fixtures with `useMock(domain, featureFlags.useMockX)`, and render
+  `<MockDataBadge label="…" active={featureFlags.useMockX} />` next to the data.
+- **It is always visible.** The badge reads "Sample data" in every build,
+  including production builds of demo or staging deploys. The dashboard also
+  shows a `MockDataNotice` line naming every surface on sample data, and the
+  dev console lists them once.
+- **Retiring a surface's mocks.** Delete its flag and its `MOCK_DATA_SURFACES`
+  entry. The badge and fixture loading go with the flag, and the component's
+  real-data path is unchanged. `src/__tests__/mockDataSurfaces.test.tsx` fails
+  if a component reads the variable directly, or renders a badge without its
+  flag.
 
 ### Additional variables recognised by the code
 
@@ -135,8 +154,8 @@ follow a green CI run.
 
 Storybook is the workshop for building and reviewing components in isolation.
 Config lives in [`.storybook/`](../app/.storybook) and uses the
-`@storybook/nextjs-vite` framework with the `essentials` and `interactions`
-addons.
+`@storybook/nextjs-vite` framework (Storybook 9) with the `a11y` addon.
+Controls, viewport, docs and toolbars are built into Storybook 9 core.
 
 ### Running it
 
@@ -155,8 +174,10 @@ Story files sit next to their component and match
   `Select.stories.tsx`, `Checkbox.stories.tsx`, `RadioButton.stories.tsx`,
   `FileUpload.stories.tsx`
 - Dashboard views — `TopHeader.stories.tsx`, `DashboardLayout.stories.tsx`,
-  `MyMusicContent.stories.tsx`, `MyAlbums.stories.tsx`,
-  `MerchesContent.stories.tsx`
+  `Sidebar.stories.tsx`, `OverviewCards.stories.tsx`,
+  `EarningsRoyalties.stories.tsx`, `MyMusicContent.stories.tsx`,
+  `MyAlbums.stories.tsx`, `MerchesContent.stories.tsx`
+- Feedback — `MusicLoader.stories.tsx`
 
 ### Writing a story
 
@@ -193,9 +214,10 @@ Guidelines:
   and permission-restricted variants where they exist.
 - `.storybook/preview.ts` registers **Mobile (375×667)**, **Tablet
   (768×1024)**, and **Desktop (1440×900)** viewports — use the toolbar
-  viewport switcher to check responsive behaviour.
-- Interactive flows can be scripted with a `play` function via
-  `@storybook/addon-interactions`.
+  viewport switcher, or pin one per story with
+  `globals: { viewport: "mobile" }`, to check responsive behaviour.
+- The `a11y` addon runs axe-core against each story and surfaces WCAG
+  violations in the Accessibility panel.
 - `npm run chromatic` publishes the build to Chromatic for visual regression
   review when a project token is configured.
 

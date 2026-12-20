@@ -1,25 +1,37 @@
+import { useMemo } from "react";
 import { EARNINGS_ENDPOINTS } from "@/api/api-endpoint";
 import { useGet } from "@/api/queryClient";
-import { EarningsResponse, PlatformRevenueResponse } from "@/types";
+import { DASHBOARD_CACHE, DASHBOARD_QUERY_KEYS } from "@/api/cachePolicy";
+import { PlatformRevenueResponse } from "@/types";
+import { parseRoyaltyPayoutCsv, type RoyaltyPayoutRecord } from "@/utils/royaltyEarnings";
 
 const useEarningsServices = () => {
   /**
-   * Fetches the artist's earnings summary — total earnings, month-over-month
-   * comparison, and per-month earnings/royalties history — cached for 5 minutes.
+   * The signed-in artist's royalty payout records (#47).
+   *
+   * Reads `GET /api/royalty-payouts/export`, the backend's only artist-scoped
+   * royalty source: a CSV of every RoyaltyPayout the Soroban royalty contract
+   * recorded for the artist, with its reconciliation status. The CSV is parsed
+   * here, so consumers get typed records. Aggregate them with
+   * `summarizeEarnings` from `@/utils/royaltyEarnings`, one asset at a time.
    *
    * @param enabled - Set false to skip fetching. Defaults to true.
-   * @returns A React Query result: `{ data: EarningsResponse | undefined, isLoading, isError, error, refetch, ... }`.
-   * @throws Never throws directly — request failures surface via the returned `error`/`isError` fields.
-   * @example
-   * const { useGetEarnings } = useEarningsServices();
-   * const { data, isLoading } = useGetEarnings();
-   * const totalEarnings = data?.data.totalEarnings ?? 0;
+   * @returns The React Query state, plus `records` (empty until loaded).
    */
-  const useGetEarnings = (enabled: boolean = true) => {
-    return useGet<EarningsResponse>(["get-artist-earnings"], EARNINGS_ENDPOINTS.GET_EARNINGS, {
-      enabled,
-      staleTime: 1000 * 60 * 5, // 5 min cache
-    });
+  const useGetRoyaltyPayouts = (enabled: boolean = true) => {
+    const query = useGet<string>(
+      DASHBOARD_QUERY_KEYS.earnings,
+      EARNINGS_ENDPOINTS.ROYALTY_PAYOUTS_EXPORT,
+      {
+        enabled,
+        staleTime: DASHBOARD_CACHE.earnings, // 5 min cache
+      }
+    );
+    const records = useMemo<RoyaltyPayoutRecord[]>(
+      () => (typeof query.data === "string" ? parseRoyaltyPayoutCsv(query.data) : []),
+      [query.data]
+    );
+    return { ...query, records };
   };
 
   /**
@@ -31,16 +43,16 @@ const useEarningsServices = () => {
    */
   const useGetPlatformRevenue = (enabled: boolean = true) => {
     return useGet<PlatformRevenueResponse>(
-      ["get-platform-revenue"],
+      DASHBOARD_QUERY_KEYS.platformRevenue,
       EARNINGS_ENDPOINTS.GET_PLATFORM_REVENUE,
       {
         enabled,
-        staleTime: 1000 * 60 * 5,
+        staleTime: DASHBOARD_CACHE.platformRevenue,
       }
     );
   };
 
-  return { useGetEarnings, useGetPlatformRevenue };
+  return { useGetRoyaltyPayouts, useGetPlatformRevenue };
 };
 
 export default useEarningsServices;

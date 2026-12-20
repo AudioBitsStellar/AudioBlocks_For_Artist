@@ -1,8 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   estimateOperationFeeXlm,
+  explorerAccountUrl,
+  explorerContractUrl,
   explorerTxUrl,
   fetchAccountBalances,
+  fetchAccountOperations,
   fetchAccountTransactions,
   fetchFeeStats,
   fetchXlmBalance,
@@ -53,7 +56,7 @@ describe("lib/horizon", () => {
       expect(xlm).toBe("42.5000000");
     });
 
-    it("returns null balances (and \"0\" xlm) for an unfunded account (404)", async () => {
+    it('returns null balances (and "0" xlm) for an unfunded account (404)', async () => {
       mockFetchOnce(null, false, 404);
       const balances = await fetchAccountBalances(ADDRESS);
       expect(balances).toBeNull();
@@ -85,12 +88,39 @@ describe("lib/horizon", () => {
     });
   });
 
+  describe("fetchAccountOperations (#466)", () => {
+    it("requests the newest operations for the account", async () => {
+      const record = { id: "1", type: "payment", created_at: "2026-09-20T11:00:00Z" };
+      const fetchMock = mockFetchOnce({ _embedded: { records: [record] } });
+
+      const operations = await fetchAccountOperations(ADDRESS, 200);
+
+      expect(operations).toEqual([record]);
+      expect(fetchMock).toHaveBeenCalledWith(
+        `${RPC_URL}/accounts/${ADDRESS}/operations?order=desc&limit=200`
+      );
+    });
+
+    it("returns an empty array for an unfunded account (404)", async () => {
+      mockFetchOnce(null, false, 404);
+      await expect(fetchAccountOperations(ADDRESS)).resolves.toEqual([]);
+    });
+
+    it("returns an empty array when Horizon omits the embedded page", async () => {
+      mockFetchOnce({});
+      await expect(fetchAccountOperations(ADDRESS)).resolves.toEqual([]);
+    });
+
+    it("throws on a non-404 Horizon error", async () => {
+      mockFetchOnce(null, false, 500);
+      await expect(fetchAccountOperations(ADDRESS)).rejects.toThrow(/500/);
+    });
+  });
+
   describe("explorerTxUrl", () => {
     it("links to the testnet explorer when the passphrase mentions Test", () => {
       process.env.NEXT_PUBLIC_STELLAR_NETWORK_PASSPHRASE = "Test SDF Network ; September 2015";
-      expect(explorerTxUrl("HASH123")).toBe(
-        "https://stellar.expert/explorer/testnet/tx/HASH123"
-      );
+      expect(explorerTxUrl("HASH123")).toBe("https://stellar.expert/explorer/testnet/tx/HASH123");
     });
 
     it("links to the public explorer otherwise", () => {
@@ -98,11 +128,44 @@ describe("lib/horizon", () => {
         "Public Global Stellar Network ; September 2015";
       expect(explorerTxUrl("HASH123")).toBe("https://stellar.expert/explorer/public/tx/HASH123");
     });
+
+    it("builds network-aware account links for the stats panel", () => {
+      process.env.NEXT_PUBLIC_STELLAR_NETWORK_PASSPHRASE = "Test SDF Network ; September 2015";
+      expect(explorerAccountUrl("GABC")).toBe(
+        "https://stellar.expert/explorer/testnet/account/GABC"
+      );
+
+      process.env.NEXT_PUBLIC_STELLAR_NETWORK_PASSPHRASE =
+        "Public Global Stellar Network ; September 2015";
+      expect(explorerAccountUrl("GABC")).toBe(
+        "https://stellar.expert/explorer/public/account/GABC"
+      );
+    });
+  });
+
+  describe("explorer links (#663)", () => {
+    it("builds contract links for both networks", () => {
+      process.env.NEXT_PUBLIC_STELLAR_NETWORK_PASSPHRASE = "Test SDF Network ; September 2015";
+      expect(explorerContractUrl("CABC")).toBe("https://stellar.expert/explorer/testnet/contract/CABC");
+      process.env.NEXT_PUBLIC_STELLAR_NETWORK_PASSPHRASE =
+        "Public Global Stellar Network ; September 2015";
+      expect(explorerContractUrl("CABC")).toBe("https://stellar.expert/explorer/public/contract/CABC");
+    });
+
+    it("lets callers pin a network regardless of the active one", () => {
+      process.env.NEXT_PUBLIC_STELLAR_NETWORK_PASSPHRASE = "Test SDF Network ; September 2015";
+      expect(explorerAccountUrl("GABC", "public")).toBe(
+        "https://stellar.expert/explorer/public/account/GABC"
+      );
+      expect(explorerTxUrl("H", "public")).toBe("https://stellar.expert/explorer/public/tx/H");
+    });
   });
 
   describe("fetchFeeStats / estimateOperationFeeXlm (#289)", () => {
     it("fetches Horizon's fee_stats", async () => {
-      const stats = { fee_charged: { min: "100", mode: "100", p50: "100", p95: "500", max: "1000" } };
+      const stats = {
+        fee_charged: { min: "100", mode: "100", p50: "100", p95: "500", max: "1000" },
+      };
       const fetchMock = mockFetchOnce(stats);
 
       const result = await fetchFeeStats();
@@ -134,7 +197,9 @@ describe("lib/horizon", () => {
     });
 
     it("throws when Horizon returns a non-numeric fee", async () => {
-      mockFetchOnce({ fee_charged: { min: "0", mode: "0", p50: "not-a-number", p95: "0", max: "0" } });
+      mockFetchOnce({
+        fee_charged: { min: "0", mode: "0", p50: "not-a-number", p95: "0", max: "0" },
+      });
 
       await expect(estimateOperationFeeXlm()).rejects.toThrow(/invalid fee estimate/i);
     });
