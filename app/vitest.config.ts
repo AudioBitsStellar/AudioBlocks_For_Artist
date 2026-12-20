@@ -33,6 +33,8 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": resolve(__dirname, "./src"),
+      "next/link": resolve(__dirname, "./src/test/mocks/next-link.tsx"),
+      "next/image": resolve(__dirname, "./src/test/mocks/next-image.tsx"),
     },
   },
 });
