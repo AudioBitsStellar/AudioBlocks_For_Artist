@@ -29,6 +29,7 @@ import {
 } from "@/utils/uploadSessionStore";
 import MusicLoader from "../MusicLoader";
 import { useToast } from "@/hooks/useToastHandler";
+import { TOAST_IDS } from "@/lib/toastIds";
 import { useAutoSave } from "@/hooks/useAutoSave";
 import { useFileDrop } from "@/hooks/useFileDrop";
 import { useLeaveGuard } from "@/hooks/useLeaveGuard";
@@ -71,6 +72,7 @@ const Song = () => {
   const [mintableSongId, setMintableSongId] = useState<string | null>(null);
   const [uploadStartedAt, setUploadStartedAt] = useState<number | null>(null);
   const [retryCount, setRetryCount] = useState(0);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const lastMilestoneRef = useRef(0);
   const [isMinting, setIsMinting] = useState(false);
@@ -95,6 +97,8 @@ const Song = () => {
   const pauseRequestedRef = useRef(false);
   const retryInProgressRef = useRef(false);
   const uploadedChunksRef = useRef<number[]>([]);
+  // Guards against double-clicking Retry while a retry is still running.
+  const retryInProgressRef = useRef(false);
 
   const { useFinalizeUpload, useUploadChunk, useUploadCover, useTranscribeLyrics } =
     useUploadServices();
@@ -421,7 +425,7 @@ const Song = () => {
 
       clearSavedData();
       void deleteUploadSession(fileId).catch(() => undefined);
-      toast.success("Song uploaded successfully!");
+      toast.success("Song uploaded successfully!", { id: TOAST_IDS.upload });
       setAnnouncement(`${audioFile.name} uploaded successfully`);
       lastMilestoneRef.current = 0;
 
@@ -442,7 +446,7 @@ const Song = () => {
       if (error instanceof Error && error.message === "UPLOAD_CANCELLED") {
         setUploadedFile((prev) => (prev ? { ...prev, status: "cancelled" } : prev));
         setAnnouncement(`Upload of ${audioFile.name} cancelled`);
-        toast.success("Upload cancelled");
+        toast.success("Upload cancelled", { id: TOAST_IDS.upload });
         setIsUploading(false);
         return;
       }
@@ -453,9 +457,11 @@ const Song = () => {
       setAnnouncement(`Upload of ${audioFile.name} failed. ${reason}`);
       setUploadedFile((prev) => (prev ? { ...prev, status: "failed" } : prev));
       if (isRetryableError(err)) {
-        toast.error(`Upload failed — tap retry to try again. (${reason})`);
+        toast.error(`Upload failed — tap retry to try again. (${reason})`, undefined, {
+          id: TOAST_IDS.upload,
+        });
       } else {
-        toast.error(`Upload failed: ${reason}`);
+        toast.error(`Upload failed: ${reason}`, undefined, { id: TOAST_IDS.upload });
       }
     } finally {
       setIsUploading(false);
