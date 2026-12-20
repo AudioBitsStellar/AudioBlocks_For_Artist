@@ -314,6 +314,60 @@ function AlbumSkeletonRow() {
   );
 }
 
+function SongSkeletonRow() {
+  return (
+    <div
+      className="grid grid-cols-[40px_1fr_auto] items-center gap-4 border-b border-gray-800 px-4 py-3 md:grid-cols-[40px_1fr_150px_120px_100px_100px_100px_200px]"
+      aria-hidden="true"
+    >
+      <div className="h-10 w-10 animate-pulse rounded bg-gray-800" />
+      <div className="flex items-center gap-3">
+        <div className="h-12 w-12 shrink-0 animate-pulse rounded bg-gray-800" />
+        <div className="flex flex-col gap-2">
+          <div className="h-4 w-32 animate-pulse rounded bg-gray-800" />
+          <div className="h-3 w-24 animate-pulse rounded bg-gray-800" />
+        </div>
+      </div>
+      <div className="hidden h-7 w-28 animate-pulse rounded bg-gray-800 md:block" />
+      <div className="hidden h-4 w-14 animate-pulse rounded bg-gray-800 md:block" />
+      <div className="hidden h-4 w-10 animate-pulse rounded bg-gray-800 md:block" />
+      <div className="hidden h-4 w-10 animate-pulse rounded bg-gray-800 md:block" />
+      <div className="hidden h-4 w-10 animate-pulse rounded bg-gray-800 md:block" />
+      <div className="flex justify-end gap-1">
+        <div className="h-9 w-9 animate-pulse rounded bg-gray-800" />
+        <div className="h-9 w-9 animate-pulse rounded-full bg-gray-800" />
+        <div className="h-9 w-9 animate-pulse rounded bg-gray-800" />
+      </div>
+    </div>
+  );
+}
+
+function SongSkeletonTable() {
+  return (
+    <div
+      role="status"
+      aria-label="Loading tracks"
+      aria-busy="true"
+      className="overflow-hidden rounded-xl border border-gray-800 bg-[#111111]"
+      data-testid="my-music-song-skeleton"
+    >
+      <div className="hidden grid-cols-[40px_1fr_150px_120px_100px_100px_100px_200px] items-center gap-4 border-b border-gray-800 px-4 py-3 text-xs uppercase tracking-wide text-gray-500 md:grid">
+        <span />
+        <span>Track</span>
+        <span>Visibility</span>
+        <span>Duration</span>
+        <span>Likes</span>
+        <span>Comments</span>
+        <span>Downloads</span>
+        <span />
+      </div>
+      {Array.from({ length: TRACKS_PER_PAGE }).map((_, index) => (
+        <SongSkeletonRow key={index} />
+      ))}
+    </div>
+  );
+}
+
 export default function MyMusicContent({ onAlbumSelect }: MyMusicContentProps) {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [selectedAlbum, setSelectedAlbum] = useState<Album | null>(null);
@@ -730,7 +784,9 @@ export default function MyMusicContent({ onAlbumSelect }: MyMusicContentProps) {
         <div aria-live="polite" className="sr-only">
           {reorderMessage}
         </div>
-        {songs.length === 0 ? (
+        {isLoading ? (
+          <SongSkeletonTable />
+        ) : songs.length === 0 ? (
           <EmptyState
             icon={Music}
             title="No tracks yet"

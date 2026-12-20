@@ -29,6 +29,7 @@ This document provides complete documentation for the frontend service layer loc
 3. [Caching Strategy](#caching-strategy)
 4. [Optimistic Updates](#optimistic-updates)
 5. [Standard Error Handling & Toast Normalization](#standard-error-handling--toast-normalization)
+6. [Additional Service Modules](#additional-service-modules)
 
 ---
 
@@ -606,3 +607,469 @@ All service layer errors are processed through `normalizeError` to guarantee:
 - Unified status code extraction (`status` number, `message` string)
 - Idempotency to prevent toast duplications on React Query background refetches
 - Integration with `useHandleError` for status-code specific error toasts.
+
+---
+
+## Additional Service Modules
+
+The following services are present in `app/src/services/` and are documented here to complete the API reference.
+
+---
+
+### Audit Log Service (`auditLogService.ts`)
+
+Rolling in-workspace audit trail for team member actions (issue #461). Pure functions — no React dependency.
+
+#### Exports
+
+| Export | Description |
+|---|---|
+| `recordAuditEvent(input)` | Appends a success entry to the log. Never throws. |
+| `recordDeniedAttempt(input)` | Appends a denied entry. Never throws. |
+| `queryAuditLog(filter?)` | Returns entries matching the filter, newest first, within retention window. |
+| `clearAuditLog()` | Removes all entries (test/reset use only). |
+| `MAX_AUDIT_ENTRIES` | Rolling cap: 200 entries. Oldest entries are dropped when the cap is reached. |
+| `AUDIT_RETENTION_MS` | Entries older than 90 days are dropped on read. |
+
+#### Types
+
+```typescript
+export type AuditAction =
+  | "member.invited" | "member.joined" | "member.invite_revoked"
+  | "member.role_changed" | "member.removed"
+  | "content.created" | "content.updated" | "content.deleted"
+  | "settings.updated";
+
+export type AuditOutcome = "success" | "denied";
+
+export interface AuditLogEntry {
+  id: string;
+  at: number;           // epoch ms
+  workspace: string;
+  actor: { id: string; name: string; role: Role };
+  action: AuditAction;
+  outcome: AuditOutcome;
+  targetId?: string;
+  targetName?: string;
+  detail?: string;      // e.g. "manager -> viewer"
+}
+```
+
+**Storage**: `audioblocks:audit-log:v1` in `localStorage`. A real backend replaces the storage calls without touching the UI.
+
+---
+
+### Collaborator Service (`collaboratorService.ts`)
+
+Co-artist invite flow and song-level collaborator management (issue #416, #522).
+
+#### Functions
+
+| Export | Endpoint | Description |
+|---|---|---|
+| `createInvite(input)` | `POST /artist/collaborators/invite` | Creates a pending workspace-level invite; stored in-memory until the backend invite API ships. |
+| `revokeInvite(id)` | `DELETE /artist/collaborators/invite/:id` | Marks an invite as revoked. |
+| `fetchSongCollaborators(songId)` | `GET /api/song/:songId/collaborators` | Lists collaborators and royalty shares for a specific song. |
+| `addSongCollaborator(songId, payload)` | `POST /api/song/:songId/collaborators` | Adds a collaborator to a song with an optional royalty share. |
+| `removeSongCollaborator(songId, userId)` | `DELETE /api/song/:songId/collaborators/:userId` | Removes a collaborator from a song. |
+
+#### Types
+
+```typescript
+export interface CollaboratorInvite {
+  id: string;
+  email: string;
+  role: Role;
+  message?: string;
+  status: "pending" | "accepted" | "revoked";
+  invitedAt: string;
+  token: string;
+}
+
+export interface SongCollaborator {
+  id: string;
+  songId: string;
+  userId: string;
+  role: string;
+  royaltyShare: number;
+  status?: string;
+  user?: { id: string; username: string; name?: string; stellarPublicKey?: string };
+}
+```
+
+---
+
+### Comment Service (`commentService.ts`)
+
+Dashboard comment listing and creation for the artist's tracks.
+
+#### Hooks & Endpoints
+
+##### `useGetComments(enabled?: boolean)`
+- **Endpoint**: `GET` via `DASHBOARD_COMMENT_ENDPOINTS.LIST`
+- **Cache Stale Time**: 1 minute (`DASHBOARD_CACHE.comments`).
+- **Response Shape**: `CommentsResponse` (from `@/types/api`).
+
+##### `useCreateComment()`
+- **Endpoint**: `POST` via `DASHBOARD_COMMENT_ENDPOINTS.CREATE`
+- **Payload**: `CreateCommentPayloadExtended`
+  ```typescript
+  interface CreateCommentPayloadExtended {
+    body: string;
+    songId?: string;
+    isArtist?: boolean;
+    parentId?: string;   // for replies
+  }
+  ```
+- **Response Shape**: `CreateCommentResponse` (from `@/types/api`).
+- Invalidates `DASHBOARD_QUERY_KEYS.comments` on success.
+
+---
+
+### Comment Moderation Service (`commentModerationService.ts`)
+
+Admin-level comment moderation actions (hide, approve, delete).
+
+---
+
+### Email Verification Service (`emailVerificationService.ts`)
+
+Consumes the one-time token from a verification email sent by the backend (issues #459, #519).
+
+#### Functions
+
+##### `verifyEmailToken(token: string): Promise<VerifyEmailResult>`
+- **Endpoint**: `GET /auth/verify-email/:token`
+- **Returns**:
+  ```typescript
+  type VerifyEmailResult =
+    | { ok: true }
+    | { ok: false; reason: "invalid_or_expired" | "unavailable" };
+  ```
+- A `4xx` response indicates an expired or already-used link (`invalid_or_expired`). Any other failure is `unavailable` and may succeed on a later attempt.
+
+---
+
+### Fan Messaging Service (`fanMessagingService.ts`)
+
+Artist↔fan direct messaging store (issue #419). Pure in-memory and `localStorage` backing until backend messaging endpoints exist.
+
+#### Functions
+
+| Export | Description |
+|---|---|
+| `getConversations(filter?)` | Returns conversations, optionally filtered by read state or search query. |
+| `getMessages(fanId)` | Returns messages for one conversation, grouped by day. |
+| `sendMessage(fanId, text)` | Appends an outbound message and persists to storage. |
+| `markConversationRead(fanId)` | Marks all messages in a conversation as read. |
+| `getInboxUnreadCount()` | Total unread count across all conversations. |
+| `startConversation(fan)` | Creates a new conversation (only allowed for fans in `startableFans()`). |
+
+**Storage**: `audioblocks:fan-conversations:v1` in `localStorage`.
+
+---
+
+### Fan Perk Service (`fanPerkService.ts`)
+
+Manages tier-gated fan perks for the artist's subscribers.
+
+#### Endpoints
+
+| Method | Description |
+|---|---|
+| `FanPerkService.getPerks()` | `GET /api/backend/artists/me/perks` — returns all configured perks. |
+| `FanPerkService.createPerk(input)` | `POST /api/backend/artists/me/perks` — creates a new perk. |
+| `FanPerkService.updatePerk(id, input)` | `PUT /api/backend/artists/me/perks/:id` — updates an existing perk. |
+| `FanPerkService.deletePerk(id)` | `DELETE /api/backend/artists/me/perks/:id` — removes a perk. |
+
+```typescript
+interface FanPerkInput {
+  title: string;
+  description: string;
+  minimumTier: "BRONZE" | "SILVER" | "GOLD" | "PLATINUM";
+}
+```
+
+---
+
+### Fans Engagement Service (`fansEngagementService.ts`)
+
+Fetches the Fans Engagement widget data: top songs, streaming regions, and top streamers.
+
+#### Hooks & Endpoints
+
+##### `useGetFansEngagement(enabled?: boolean)`
+- **Endpoint**: `GET` via `FANS_ENGAGEMENT_ENDPOINTS.GET_FANS_ENGAGEMENT`
+- **Cache Stale Time**: 2 minutes (`DASHBOARD_CACHE.fansEngagement`).
+- **Response Shape**: `FansEngagementResponse` (from `@/types`).
+
+---
+
+### Linked Accounts Service (`linkedAccountsService.ts`)
+
+> **Deprecated.** Use Privy's built-in account linking (`usePrivy().linkGoogle`, `linkTwitter`, `linkWallet`, etc.) and `usePrivy().user.linkedAccounts` for reads. This file is retained for backwards compatibility during migration (issue #623).
+
+---
+
+### Notification Service (`notificationService.ts`)
+
+Header bell feed: visible list (filtered by in-app preferences), unread count, and optimistic read-state mutations.
+
+#### Hooks & Endpoints
+
+##### `useNotifications()`
+- **Endpoint**: `GET` via `NOTIFICATION_ENDPOINTS.*`
+- **Cache Stale Time**: 1 minute (`DASHBOARD_CACHE.notifications`).
+- Returns `{ notifications, unreadCount, markRead, markAllRead }`.
+- With `NEXT_PUBLIC_USE_MOCK_DATA=true`, the list comes from `src/__mocks__/notifications` and read state is kept in local state.
+- AI quality-check results (issue #465) are merged in from `localStorage` on top of whichever source is active.
+
+#### Pure Functions
+
+| Export | Description |
+|---|---|
+| `markNotificationRead(list, id)` | Returns a new list with one entry marked read. |
+| `markAllNotificationsRead(list)` | Returns a new list with all entries marked read. |
+| `filterByPreferences(list, prefs)` | Drops entries whose `kind` has in-app delivery disabled. |
+| `mergeById(base, overrides)` | Combines two lists by id; `overrides` wins a clash. |
+| `sortByNewest(list)` | Returns a new list sorted newest first. |
+| `mapBackendNotification(raw)` | Maps backend event shapes (sales, mint, comment, etc.) to `ArtistNotification`. |
+
+---
+
+### Onboarding Service (`onboardingService.ts`)
+
+Tracks artist onboarding step completion.
+
+---
+
+### On-Chain Analytics Service (`onchainAnalyticsService.ts`)
+
+Derives analytics from on-chain activity for the artist's Stellar account.
+
+---
+
+### On-Chain Stats Service (`onchainStatsService.ts`)
+
+Horizon-derived account activity summary for `/dashboard/onchain-stats`. Fetches account balances, operations, and transactions from the Stellar Horizon API and the indexer.
+
+#### Hooks
+
+##### `useOnchainStats()`
+- Reads the connected wallet address from `useStellarWallet()`.
+- In mock mode, returns seeded data from `__mocks__`.
+- Fetches `fetchAccountBalances`, `fetchAccountOperations`, `fetchAccountTransactions`, and `fetchIndexedActivity` in parallel.
+- **Cache Stale Time**: 5 minutes (`DASHBOARD_CACHE.onchainStats`).
+
+#### `OnchainService.pollMintStatus(txHash)`
+- **Endpoint**: Soroban RPC `getTransaction` method against `REACT_APP_SOROBAN_RPC_URL`.
+- Polls until status is `MINTED` or `FAILED`.
+- **Returns**: `MintStatusResponse`
+  ```typescript
+  interface MintStatusResponse {
+    status: "PENDING" | "MINTED" | "FAILED";
+    tokenId?: string;
+    txHash?: string;
+    error?: string;
+  }
+  ```
+
+---
+
+### Quality Check Service (`qualityCheckService.ts`)
+
+AI master-review scoring, verdicts, and in-app notifications (issue #465). Pure functions — no React dependency except for the `useQualityCheckNotifications` hook.
+
+#### Functions
+
+| Export | Description |
+|---|---|
+| `runQualityCheck(analysis)` | Scores a `MasterAnalysis` against mastering rules; returns a `QualityCheckResult` with verdict and issues. |
+| `saveQualityCheckResult(result)` | Persists the result to `localStorage`. |
+| `loadQualityCheckResults()` | Returns all stored results, newest first. |
+| `clearQualityCheckResult(songId)` | Removes a stored result. |
+
+##### `useQualityCheckNotifications()`
+- Subscribes to `localStorage` changes and returns `ArtistNotification[]` derived from stored quality-check results.
+
+#### Types
+
+```typescript
+export type QualityCheckVerdict = "passed" | "review" | "failed";
+export type QualityCheckSeverity = "info" | "warning" | "error";
+
+export interface QualityCheckIssue {
+  code: QualityCheckIssueCode;
+  severity: QualityCheckSeverity;
+  message: string;    // written for the artist, not the engineer
+}
+
+export interface MasterAnalysis {
+  metadata: AudioMetadata;
+  peakAmplitude: number;      // 0..1+; above ~0.999 is clipping
+  integratedLufs: number;     // integrated loudness; streaming targets ~-14 LUFS
+  channelCount: number;
+  silentRatio: number;        // share of track that is digital silence, 0..1
+}
+```
+
+---
+
+### Release Service (`releaseService.ts`)
+
+Manages release drafts and finalization.
+
+---
+
+### Royalty Split Service (`royaltySplitService.ts`)
+
+Persistence for per-release collaboration royalty splits (issue #417). Stored locally in `audioblocks:royalty-splits:v1`; swapping to the `prepare-royalty-split` backend endpoints (documented in `docs/ROYALTY_CONTRACT_DESIGN.md`) does not change the module shape.
+
+#### Functions
+
+| Export | Description |
+|---|---|
+| `saveSplit(releaseId, entries)` | Persists the split for a release (entries are `SplitParticipant[]`). |
+| `loadSplit(releaseId)` | Returns the saved split or `null`. |
+| `clearSplit(releaseId)` | Removes the saved split. |
+
+---
+
+### Royalty Template Service (`royaltyTemplateService.ts`)
+
+Reusable royalty recipient templates for multi-collab releases.
+
+#### Endpoints
+
+| Method | Description |
+|---|---|
+| `RoyaltyTemplateService.getTemplates()` | `GET /api/backend/royalty-templates` |
+| `RoyaltyTemplateService.createTemplate(input)` | `POST /api/backend/royalty-templates` |
+| `RoyaltyTemplateService.updateTemplate(id, input)` | `PUT /api/backend/royalty-templates/:id` |
+| `RoyaltyTemplateService.deleteTemplate(id)` | `DELETE /api/backend/royalty-templates/:id` |
+
+```typescript
+interface RoyaltyRecipient { address: string; role: string; percentage: number; }
+interface RoyaltyTemplateInput { name: string; recipients: RoyaltyRecipient[]; }
+```
+
+---
+
+### Security Settings Service (`securitySettingsService.ts`)
+
+Two-factor authentication enrollment and login-alert preferences (issues #413, #518).
+
+#### Functions
+
+##### `enrollTwoFactor(): Promise<TwoFactorEnrollment>`
+- **Endpoint**: `POST /auth/2fa/enable`
+- Returns `{ secret, otpauthUrl, qrCodeDataUrl, backupCodes }`. The secret is never stored client-side beyond the enrollment flow.
+
+##### `confirmTwoFactor(code: string): Promise<void>`
+- **Endpoint**: `POST /auth/2fa/confirm`
+
+##### `disableTwoFactor(code: string): Promise<void>`
+- **Endpoint**: `POST /auth/2fa/disable`
+
+##### `getLoginAlertPreference() / setLoginAlertPreference(enabled)`
+- Local preference only (no backend endpoint yet). Stored in `localStorage`.
+
+---
+
+### Takedown Service (`takedownService.ts`)
+
+DMCA-style takedown request submission and listing.
+
+#### Functions
+
+##### `submitTakedownRequest(payload): Promise<TakedownRequestRecord>`
+- **Endpoint**: `POST /api/takedown`
+
+##### `fetchTakedownRequests(): Promise<TakedownRequestRecord[]>`
+- **Endpoint**: `GET /api/takedown`
+
+```typescript
+interface TakedownRequestPayload {
+  infringingTrackIdOrUrl: string;
+  originalWorkReference: string;
+  goodFaithStatement: boolean;
+  signature: string;
+}
+
+interface TakedownRequestRecord {
+  id: string;
+  infringingTrackIdOrUrl: string;
+  originalWorkReference: string;
+  status: "pending" | "reviewed" | "actioned" | "rejected";
+  submittedAt: string;
+}
+```
+
+---
+
+### Team Service (`teamService.ts`)
+
+Multi-user artist workspace: invite, manage, and remove team members with role-based permissions (issue #460). Every accepted and rejected mutation is written to the audit trail (issue #461). Pure functions — no React dependency.
+
+#### Functions
+
+| Export | Description |
+|---|---|
+| `inviteMember(actor, input)` | Adds a member invite; records `member.invited` to the audit log. Requires `roles:manage`. |
+| `removeMember(actor, memberId)` | Removes an active member; records `member.removed`. Requires `roles:manage`. |
+| `changeMemberRole(actor, memberId, newRole)` | Changes a member's role; records `member.role_changed`. Requires `roles:manage`. |
+| `getTeamRoster()` | Returns all active and invited members. |
+
+```typescript
+export type TeamMemberStatus = "invited" | "active";
+```
+
+**Storage**: `localStorage` stand-in until `POST /api/v1/team` ships. The signatures match what a REST client would call.
+
+---
+
+### Transaction Service (`transactionService.ts`)
+
+Dashboard transaction history.
+
+#### Hooks & Endpoints
+
+##### `useGetTransactions(enabled?: boolean)`
+- **Endpoint**: `GET` via `DASHBOARD_TRANSACTION_ENDPOINTS.LIST`
+- **Cache Stale Time**: 1 minute (`DASHBOARD_CACHE.transactions`).
+- **Response Shape**: `TransactionsResponse` (from `@/types/api`).
+
+---
+
+### Webhook Service (`webhookService.ts`)
+
+Webhook subscription management and delivery history.
+
+#### Functions
+
+##### `createWebhookSubscription(payload): Promise<WebhookSubscription>`
+- **Endpoint**: `POST /api/webhooks`
+
+##### `listWebhookSubscriptions(): Promise<WebhookSubscription[]>`
+- **Endpoint**: `GET /api/webhooks`
+
+##### `deleteWebhookSubscription(id): Promise<void>`
+- **Endpoint**: `DELETE /api/webhooks/:id`
+
+##### `listWebhookDeliveries(subscriptionId): Promise<WebhookDelivery[]>`
+- **Endpoint**: `GET /api/webhooks/:subscriptionId/deliveries`
+
+```typescript
+interface WebhookSubscription {
+  id: string; url: string; events: string[];
+  createdAt: string; status: "active" | "paused";
+}
+
+interface WebhookDelivery {
+  id: string; subscriptionId: string; event: string;
+  statusCode: number; responseBody?: string;
+  deliveredAt: string; status: "success" | "failed";
+}
+
+interface CreateWebhookPayload { url: string; events: string[]; }
+```
