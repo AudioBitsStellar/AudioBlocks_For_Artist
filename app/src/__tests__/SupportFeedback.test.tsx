@@ -1,6 +1,7 @@
 import React from "react";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi, beforeEach } from "vitest";
+import { axe } from "vitest-axe";
 import SupportFeedbackModal from "@/components/support/SupportFeedbackModal";
 import { toast } from "sonner";
 
@@ -83,5 +84,45 @@ describe("Support contact and in-app feedback modal (#779)", () => {
 
     fireEvent.keyDown(window, { key: "Escape" });
     expect(screen.queryByTestId("support-feedback-dialog")).toBeNull();
+  });
+
+  it("closes the modal via the close (X) button", () => {
+    render(<SupportFeedbackModal />);
+
+    fireEvent.click(screen.getByTestId("support-feedback-trigger"));
+    expect(screen.getByTestId("support-feedback-dialog")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Close dialog" }));
+    expect(screen.queryByTestId("support-feedback-dialog")).toBeNull();
+  });
+
+  it("switches feedback category and tracks the character counter", () => {
+    render(<SupportFeedbackModal />);
+
+    fireEvent.click(screen.getByTestId("support-feedback-trigger"));
+    fireEvent.click(screen.getByRole("button", { name: "Bug Report" }));
+
+    const textarea = screen.getByLabelText(/your feedback/i);
+    fireEvent.change(textarea, { target: { value: "There is a crash on upload." } });
+    expect(screen.getByText("27 / 1000 characters")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /submit feedback/i }));
+
+    const stored = JSON.parse(localStorage.getItem("audioblocks:artist-feedback") || "[]");
+    expect(stored[0].category).toBe("bug");
+  });
+
+  it("has no accessibility violations with the modal closed", async () => {
+    const { container } = render(<SupportFeedbackModal />);
+    const results = await axe(container);
+    expect(results).toHaveNoViolations();
+  });
+
+  it("has no accessibility violations with the modal open", async () => {
+    const { container } = render(<SupportFeedbackModal />);
+    fireEvent.click(screen.getByTestId("support-feedback-trigger"));
+
+    const results = await axe(container);
+    expect(results).toHaveNoViolations();
   });
 });
