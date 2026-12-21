@@ -9,13 +9,44 @@ Members of an artist workspace can have one of three roles, defined in
 > shows/enables — there is no corresponding backend enforcement in this
 > repo. Treat `can()`/`cannot()` as UX guidance, not a security boundary.
 
+## Where the role comes from
+
+`RoleProvider` resolves the active role in this order:
+
+1. An explicit `initialRole` prop — for tests, Storybook, and demo UIs.
+2. The `role` claim on the authenticated session JWT (`role`, `user_role`, or
+   a nested `user.role`), read via `getRoleFromToken()` in
+   `src/utils/jwt.ts`. The JWT signature is **not** verified client-side, so
+   this only decides what the UI offers; the backend stays the real check.
+3. `viewer` — the least-privileged role — for a session with no usable role
+   claim. An unknown session is never treated as the workspace `owner`.
+
+`setRole()` still exists for demo UIs and tests but is not how production
+code changes roles.
+
 ## Roles
 
-| Role      | Description                                                                 |
-| --------- | ----------------------------------------------------------------------------- |
-| `owner`   | Full access; only role that can change billing/settings and manage roles.   |
+| Role      | Description                                                                                               |
+| --------- | --------------------------------------------------------------------------------------------------------- |
+| `owner`   | Full access; only role that can change billing/settings and manage roles.                                 |
 | `manager` | Can create/edit/delete content (songs, merch, events); cannot manage the workspace or its settings/roles. |
-| `viewer`  | Read-only; cannot create, edit, or delete content, nor change settings.     |
+| `viewer`  | Read-only; cannot create, edit, or delete content, nor change settings.                                   |
+
+### Platform admin is a different axis
+
+The platform `admin` account role is **not** a workspace role and is deliberately
+not part of `ROLE_PERMISSION_TABLE`. A workspace `owner` is not automatically a
+platform admin, and a platform admin does not need a workspace role to reach the
+admin area.
+
+`getAccountRoleFromToken()` / `isAdminSession()` in `src/utils/jwt.ts` read the
+account-level claim using the same precedence as `getRoleFromToken()` (`role`,
+then `user_role`, then a nested `user.role`) and match the `role` values the API
+accepts at registration (`RegisterEmailPayload.role`: `artist` / `listener` /
+`admin`). They are used only to decide whether to render admin UI — `/admin/artists`
+shows an "Admin access required" panel for non-admins, and `Sidebar` hides the
+admin link. The API behind `/admin/artists` is what actually rejects a non-admin
+caller.
 
 ## Permissions
 
@@ -23,15 +54,15 @@ Permissions are static booleans looked up per role (`ROLE_PERMISSION_TABLE`
 in `src/types/role.ts`) — deliberately simple so the UI can check them in
 O(1) without enumerating actions:
 
-| Permission          | `owner` | `manager` | `viewer` |
-| -------------------- | :-----: | :-------: | :------: |
-| `content:create`    |   ✅    |    ✅     |    ❌    |
-| `content:edit`      |   ✅    |    ✅     |    ❌    |
-| `content:delete`    |   ✅    |    ✅     |    ❌    |
-| `settings:read`     |   ✅    |    ✅     |    ✅    |
-| `settings:edit`     |   ✅    |    ❌     |    ❌    |
-| `workspace:manage`  |   ✅    |    ❌     |    ❌    |
-| `roles:manage`      |   ✅    |    ❌     |    ❌    |
+| Permission         | `owner` | `manager` | `viewer` |
+| ------------------ | :-----: | :-------: | :------: |
+| `content:create`   |   ✅    |    ✅     |    ❌    |
+| `content:edit`     |   ✅    |    ✅     |    ❌    |
+| `content:delete`   |   ✅    |    ✅     |    ❌    |
+| `settings:read`    |   ✅    |    ✅     |    ✅    |
+| `settings:edit`    |   ✅    |    ❌     |    ❌    |
+| `workspace:manage` |   ✅    |    ❌     |    ❌    |
+| `roles:manage`     |   ✅    |    ❌     |    ❌    |
 
 Each role also has display metadata in `ROLE_INFO` (label + tagline shown
 next to the role badge) and a Tailwind class string in `ROLE_BADGE_STYLES`
@@ -58,8 +89,8 @@ function DeleteMerchButton() {
 - `can(permission)` / `cannot(permission)` — boolean checks against
   `permissions`.
 - `setRole(role)` — switches the active role. Intended for demo UIs and
-  tests, not a real permission grant flow (in production the role would be
-  derived from the authenticated session, not set client-side).
+  tests, not a real permission grant flow — production derives the role from
+  the authenticated session (see "Where the role comes from" above).
 
 **No-provider fallback:** if `useRole()` is called without a `RoleProvider`
 mounted above it, it returns a safe default of `role: "viewer"` with
@@ -74,8 +105,12 @@ Real usage in this codebase:
 - `TopHeader.tsx` — renders the role badge via `ROLE_BADGE_STYLES[role]`.
 - `app/dashboard/profile/page.tsx` — gates the Settings tab's editable
   fields behind `can("settings:edit")`, and shows
-  `getSettingsRestrictionReason(role)` as a tooltip explaining *why* a
+  `getSettingsRestrictionReason(role)` as a tooltip explaining _why_ a
   disabled control is disabled for non-owners.
+- `teamService.ts` + `app/dashboard/team/page.tsx` (#460) — the first consumer of
+  `roles:manage`. The service re-checks the permission itself through
+  `canManageTeam()` rather than trusting the page, and refuses by writing a
+  denied entry to the audit trail (#461) instead of throwing.
 
 ## Testing with RBAC
 

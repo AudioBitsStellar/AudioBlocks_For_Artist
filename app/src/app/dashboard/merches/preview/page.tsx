@@ -4,9 +4,10 @@ import { useState } from "react";
 import { Monitor, Smartphone, ShoppingBag, ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import Breadcrumb from "@/components/Breadcrumb";
-import { MOCK_MERCH_ITEMS } from "@/__mocks__/mockData";
+import { useMock } from "@/__mocks__/loadMock";
+import MockDataBadge from "@/components/MockDataBadge";
 import { featureFlags } from "@/lib/featureFlags";
-import useMerchService from "@/services/merchService";
+import useMerchService, { type MerchItem } from "@/services/merchService";
 
 type PreviewMode = "desktop" | "mobile";
 
@@ -26,7 +27,7 @@ function EmptyMerchState() {
   );
 }
 
-function MerchCard({ item, compact }: { item: (typeof MOCK_MERCH_ITEMS)[0]; compact: boolean }) {
+function MerchCard({ item, compact }: { item: MerchItem; compact: boolean }) {
   return (
     <div
       className={`overflow-hidden rounded-3xl border border-[#1F1F1F] bg-[#151818] shadow-lg transition-transform duration-200 hover:-translate-y-1 ${
@@ -78,7 +79,10 @@ export default function MerchPreviewPage() {
   const { useGetMerches } = useMerchService();
   const { data } = useGetMerches();
 
-  const items = featureFlags.useMockMerches ? MOCK_MERCH_ITEMS : (data?.items ?? MOCK_MERCH_ITEMS);
+  const merchMocks = useMock("merch", featureFlags.useMockMerches);
+
+  // An artist with no merch sees the empty state, never sample items.
+  const items = merchMocks ? merchMocks.MOCK_MERCH_ITEMS : (data?.items ?? []);
 
   const isMobile = mode === "mobile";
 
@@ -94,7 +98,10 @@ export default function MerchPreviewPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
           <p className="text-xs uppercase tracking-[0.3em] text-[#A3A3A3]">Merch Preview</p>
-          <h1 className="text-3xl font-bold text-white">Fan Store Preview</h1>
+          <h1 className="text-3xl font-bold text-white">
+            Fan Store Preview
+            <MockDataBadge label="Merch preview" active={featureFlags.useMockMerches} />
+          </h1>
           <p className="text-sm text-[#A3A3A3]">
             See how your merch appears to fans before publishing.
           </p>

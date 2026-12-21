@@ -1,20 +1,37 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { getEnvProblems } from "@/lib/env";
 import "./globals.css";
-import "slick-carousel/slick/slick.css";
-import "slick-carousel/slick/slick-theme.css";
 import Provider from "@/context/provider";
+import ThemeScript from "@/components/ThemeScript";
+import RuntimeConfigScript from "@/components/RuntimeConfigScript";
+import StellarNetworkBanner from "@/components/StellarNetworkBanner";
+import WebVitalsReporter from "@/components/WebVitalsReporter";
+import RootErrorBoundary from "@/components/RootErrorBoundary";
 import OfflineIndicator from "@/components/OfflineIndicator";
+import SupportFeedbackModal from "@/components/support/SupportFeedbackModal";
 import { Toaster } from "sonner";
+import { defaultMetadata } from "@/utils/metadata";
+import ApiUnavailableBanner from "@/components/ApiUnavailableBanner";
 
+// PERF-07: next/font self-hosts these at build time, so the browser never
+// waits on a third-party font CDN, and a swap display strategy lets text paint
+// in the fallback while the file loads. `adjustFontFallback` (on by default) sizes
+// that fallback to the real face, which is what keeps the swap from shifting
+// layout — the CLS budget in src/lib/performanceBudgets.ts is what a
+// regression here would break.
 const geistSans = Geist({
   variable: "--font-geist-sans",
   subsets: ["latin"],
+  display: "swap",
+  preload: true,
 });
 
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
+  display: "swap",
+  preload: true,
 });
 
 export const viewport: Viewport = {
@@ -23,52 +40,15 @@ export const viewport: Viewport = {
   maximumScale: 5,
 };
 
-export const metadata: Metadata = {
-  title: "AudioBlocks - Artist Dashboard",
-  description: "AudioBlocks artist dashboard for managing music, earnings, and fan engagement",
-  openGraph: {
-    title: "AudioBlocks - Artist Dashboard",
-    description: "AudioBlocks artist dashboard for managing music, earnings, and fan engagement",
-    url: "https://audioblocks.io",
-    siteName: "AudioBlocks",
-    images: [
-      {
-        url: "/og-default.png",
-        width: 1200,
-        height: 630,
-        alt: "AudioBlocks – Artist Dashboard",
-      },
-    ],
-    type: "website",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "AudioBlocks - Artist Dashboard",
-    description: "AudioBlocks artist dashboard for managing music, earnings, and fan engagement",
-    images: ["/og-default.png"],
-  },
-};
+export const metadata: Metadata = defaultMetadata;
+export const dynamic = "force-dynamic";
 
-const REQUIRED_ENV_VARS = ["NEXT_PUBLIC_API_BASE_URL", "NEXT_PUBLIC_API_URL"];
-
-function validateEnv() {
-  const missing: string[] = [];
-  if (typeof window === "undefined") {
-    // Only validate server-side during rendering or build to avoid client-side mismatch
-    for (const name of REQUIRED_ENV_VARS) {
-      const val = process.env[name];
-      if (!val) {
-        missing.push(name);
-      } else if (
-        name.includes("API") &&
-        !val.startsWith("http://") &&
-        !val.startsWith("https://")
-      ) {
-        missing.push(`${name} (must start with http:// or https://)`);
-      }
-    }
-  }
-  return missing;
+/**
+ * One validator for the whole app (#578): the schema in `src/lib/env.ts`.
+ * Checked on the server only, so the client never renders a different tree.
+ */
+function validateEnv(): string[] {
+  return typeof window === "undefined" ? getEnvProblems() : [];
 }
 
 export default function RootLayout({
@@ -107,8 +87,14 @@ export default function RootLayout({
   }
 
   return (
-    <html lang="en">
+    // `suppressHydrationWarning` is required: ThemeScript sets `class="dark"`
+    // and `data-theme` on this element before React hydrates (#423).
+    <html lang="en" suppressHydrationWarning>
       <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
+        <RuntimeConfigScript />
+        <ThemeScript />
+        <StellarNetworkBanner />
+        <WebVitalsReporter />
         <a
           href="#main-content"
           className="absolute left-4 top-4 z-[100] -translate-y-[200%] rounded-md bg-white px-4 py-2 font-semibold text-black shadow-lg transition-transform focus:translate-y-0 focus:outline-none focus:ring-2 focus:ring-pink-500 focus:ring-offset-2 focus:ring-offset-black"
@@ -117,7 +103,9 @@ export default function RootLayout({
         </a>
         <Provider>
           <OfflineIndicator />
-          {children}
+          <ApiUnavailableBanner />
+          <RootErrorBoundary>{children}</RootErrorBoundary>
+          <SupportFeedbackModal />
           <Toaster
             position="top-right"
             expand
@@ -127,19 +115,6 @@ export default function RootLayout({
               classNames: {
                 toast: "font-sans",
               },
-            }}
-          />
-          <div
-            id="sr-toast"
-            aria-live="polite"
-            aria-atomic="true"
-            style={{
-              position: "absolute",
-              left: -10000,
-              top: "auto",
-              width: 1,
-              height: 1,
-              overflow: "hidden",
             }}
           />
         </Provider>

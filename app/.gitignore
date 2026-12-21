@@ -12,10 +12,14 @@
 
 # testing
 /coverage
+/.lighthouseci/
 
 # next.js
 /.next/
 /out/
+
+# storybook
+/storybook-static
 
 # production
 /build

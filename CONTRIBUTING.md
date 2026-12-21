@@ -9,7 +9,7 @@ stack, and environment variable details.
 
 ```bash
 cd app                # the Next.js project root, not the repo root
-npm install
+npm ci                # use plain `npm ci` (no --legacy-peer-deps)
 echo "NEXT_PUBLIC_API_BASE_URL=http://localhost:4000/api" > .env.local
 npm run dev
 ```
@@ -97,16 +97,31 @@ reviewable commits over one large one when a PR touches more than one thing.
   review of components — add a `.stories.tsx` file alongside a new component
   if it has meaningful visual states, matching the existing
   `*.stories.tsx` files next to `MyMusicContent`, `MyAlbums`, `TopHeader`,
-  etc.
+  etc. See [`docs/storybook-guide.md`](docs/storybook-guide.md) for the
+  component classification matrix and authoring rules.
+
+## Release process and CHANGELOG hygiene
+
+- **Changelog entries are release notes**: `CHANGELOG.md` directly powers the
+  in-app `/dashboard/changelog` release notes page. Every PR introducing new
+  functionality, bug fixes, or behavioral changes must include an entry in
+  the `## [Unreleased]` section under the appropriate header (`Added`, `Changed`,
+  `Deprecated`, `Removed`, `Fixed`, `Security`).
+- **Entry format**: Use `- **Short title** (#123): Context on what changed and why it matters`.
+- **Versioning**: AudioBlocks follows Semantic Versioning (`MAJOR.MINOR.PATCH`).
+  See [`docs/release-process.md`](docs/release-process.md) for the full release
+  coordination lifecycle, version bump instructions, and tag management.
 
 ## Reporting bugs / requesting features
 
-Open a GitHub issue. Include:
+Open a GitHub issue and pick a template:
 
-- What you expected vs. what actually happened (for bugs).
-- Steps to reproduce, if applicable.
-- Which part of the app is affected (page/route or component name) so it's
-  easy to locate in `app/src/`.
+- **Bug report**
+  ([`.github/ISSUE_TEMPLATE/bug_report.yml`](.github/ISSUE_TEMPLATE/bug_report.yml))
+  — what you expected vs. what happened, steps to reproduce, and which
+  page/route or component is affected so it's easy to locate in `app/src/`.
+- **Feature request**
+  ([`.github/ISSUE_TEMPLATE/feature_request.yml`](.github/ISSUE_TEMPLATE/feature_request.yml))
+  — the problem you're trying to solve, then a proposed solution.
 
-There's no formal issue template in this repo yet — a clear description is
-enough.
+Blank issues are still allowed for anything that doesn't fit either form.

@@ -46,8 +46,10 @@ function makeWrapper() {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  return ({ children }: { children: React.ReactNode }) =>
+  const Wrapper = ({ children }: { children: React.ReactNode }) =>
     React.createElement(QueryClientProvider, { client: queryClient }, children);
+  Wrapper.displayName = "QueryClientWrapper";
+  return Wrapper;
 }
 
 // ── Tests ────────────────────────────────────────────────────────────────────
@@ -94,6 +96,18 @@ describe("artistServices — error handling (issue #104)", () => {
         ["get-artist-profile"],
         USER_ENDPOINTS.PROFILE,
         expect.objectContaining({ enabled: true, staleTime: 0 })
+      );
+    });
+
+    it("uses server-prefetched profile data without an immediate client refetch", () => {
+      const wrapper = makeWrapper();
+      const initialData = { user: { id: "artist-1", email: "artist@example.com" } };
+      renderHook(() => useArtistServices().useGetArtistProfile(true, initialData), { wrapper });
+
+      expect(useGet).toHaveBeenCalledWith(
+        ["get-artist-profile"],
+        USER_ENDPOINTS.PROFILE,
+        expect.objectContaining({ enabled: true, staleTime: 30_000, initialData })
       );
     });
 

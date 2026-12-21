@@ -5,25 +5,12 @@ interface ApiError {
   message: string;
   status?: number;
   code?: string;
+  /** Correlated with the backend log line; shown so support can find the call (OBS-04). */
+  requestId?: string;
 }
 
 export const useHandleSuccess = () => {
   return useCallback((message?: string) => {
-    // Announce for screen readers
-    try {
-      if (typeof window !== "undefined") {
-        const el = document.getElementById("sr-toast");
-        if (el) {
-          el.textContent = message || "Operation completed successfully";
-          setTimeout(() => {
-            if (el.textContent === (message || "Operation completed successfully"))
-              el.textContent = "";
-          }, 4000);
-        }
-      }
-    } catch (e) {
-      // ignore DOM errors
-    }
     toast.success(message || "Operation completed successfully", {
       duration: 4000,
     });
@@ -65,21 +52,14 @@ export const useHandleError = () => {
       }
     }
 
-    try {
-      if (typeof window !== "undefined") {
-        const el = document.getElementById("sr-toast");
-        if (el) {
-          el.textContent = message;
-          setTimeout(() => {
-            if (el.textContent === message) el.textContent = "";
-          }, 5000);
-        }
-      }
-    } catch (e) {
-      // ignore
-    }
+    // A support engineer can only act on "the save failed" if the message
+    // carries something to search for. The id is the one the request was sent
+    // with, so it matches the backend's log entry even when the response was
+    // lost.
+    const reference = typeof error === "string" ? undefined : error.requestId;
+    const withReference = reference ? `${message} (reference: ${reference})` : message;
 
-    toast.error(message, {
+    toast.error(withReference, {
       duration: 5000,
     });
   }, []);
@@ -90,35 +70,10 @@ export const useToast = () => {
   const handleError = useHandleError();
 
   const showInfo = useCallback((message: string) => {
-    try {
-      if (typeof window !== "undefined") {
-        const el = document.getElementById("sr-toast");
-        if (el) {
-          el.textContent = message;
-          setTimeout(() => {
-            if (el.textContent === message) el.textContent = "";
-          }, 4000);
-        }
-      }
-    } catch (e) {
-      // ignore
-    }
-
     toast(message, { duration: 4000 });
   }, []);
 
   const showLoading = useCallback((message: string) => {
-    try {
-      if (typeof window !== "undefined") {
-        const el = document.getElementById("sr-toast");
-        if (el) {
-          el.textContent = message;
-        }
-      }
-    } catch (e) {
-      // ignore
-    }
-
     return toast.loading(message);
   }, []);
 

@@ -3,13 +3,18 @@
 import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { useRouter } from "next/navigation";
-import Cookies from "js-cookie";
 import { toast } from "sonner";
 import MusicLoader from "@/components/MusicLoader";
+import { establishSession } from "@/api/session";
 import useAuthServices from "@/services/authService";
 import { RegisterEmailPayload } from "@/types";
 
-type SignupFormValues = Omit<RegisterEmailPayload, "role">;
+type SignupFormValues = Omit<RegisterEmailPayload, "role"> & {
+  termsAccepted: boolean;
+};
+
+export const CURRENT_TERMS_VERSION = "1.0";
+export const CURRENT_PRIVACY_VERSION = "1.0";
 
 const EMAIL_REGEX = /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i;
 
@@ -29,10 +34,35 @@ export default function SignupPage() {
   const onSubmit = async (data: SignupFormValues) => {
     try {
       const result = await registerMutation.mutateAsync({ ...data, role: "artist" });
-      Cookies.set("audioblocks_jwt", result.token);
+      const stored = await establishSession({
+        token: result.token,
+        refreshToken: result.refreshToken,
+        twoFactorEnabled: false,
+      });
+      if (!stored) {
+        toast.error("We couldn't start your session. Please try again.");
+        return;
+      }
       toast.success("Account created successfully!");
-      router.push("/dashboard");
-    } catch (err) {
+      if (typeof window !== "undefined") {
+        try {
+          localStorage.setItem(
+            "audioblocks:terms_acceptance",
+            JSON.stringify({
+              termsVersion: CURRENT_TERMS_VERSION,
+              privacyVersion: CURRENT_PRIVACY_VERSION,
+              acceptedAt: new Date().toISOString(),
+              email: data.email,
+            })
+          );
+        } catch {
+          // ignore localStorage write error
+        }
+      }
+      // The verification link is in the artist's inbox. The dashboard gate sends
+      // them to the check-inbox step until the link is used (#519).
+      router.push("/onboarding");
+    } catch {
       // onError on the mutation already toasts the message
     }
   };
@@ -178,6 +208,48 @@ export default function SignupPage() {
             )}
           </div>
 
+          <div className="flex flex-col pt-1">
+            <div className="flex items-start gap-2.5">
+              <input
+                id="signup-terms"
+                type="checkbox"
+                {...register("termsAccepted", {
+                  required: "You must accept the Terms of Service and Privacy Policy to continue",
+                })}
+                aria-invalid={errors.termsAccepted ? "true" : "false"}
+                aria-describedby={errors.termsAccepted ? "signup-terms-error" : undefined}
+                className="mt-1 h-4 w-4 rounded border-[#2C2C2C] bg-white/5 text-[#D2045B] focus:ring-[#D2045B] cursor-pointer"
+              />
+              <label
+                htmlFor="signup-terms"
+                className="text-xs text-[#A3A3A3] leading-relaxed cursor-pointer"
+              >
+                I agree to the{" "}
+                <Link
+                  href="/terms"
+                  target="_blank"
+                  className="text-white underline hover:text-[#D2045B]"
+                >
+                  Terms of Service
+                </Link>{" "}
+                and{" "}
+                <Link
+                  href="/privacy"
+                  target="_blank"
+                  className="text-white underline hover:text-[#D2045B]"
+                >
+                  Privacy Policy
+                </Link>{" "}
+                (Version {CURRENT_TERMS_VERSION}). <span className="text-red-500">*</span>
+              </label>
+            </div>
+            {errors.termsAccepted && (
+              <span id="signup-terms-error" role="alert" className="text-xs text-red-500 mt-1 pl-6">
+                {errors.termsAccepted.message}
+              </span>
+            )}
+          </div>
+
           <button
             type="submit"
             disabled={isSubmitDisabled}
@@ -195,6 +267,13 @@ export default function SignupPage() {
           Already have an account?{" "}
           <Link href="/login" className="text-[#D2045B] hover:underline">
             Log in
+          </Link>
+        </p>
+
+        <p className="text-xs text-[#6F6F6F] text-center pt-2">
+          Looking for a simpler signup?{" "}
+          <Link href="/artist-portal/signup" className="text-[#885FA8] hover:underline">
+            Try our Artist Portal
           </Link>
         </p>
       </div>

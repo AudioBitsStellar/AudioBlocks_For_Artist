@@ -1,11 +1,21 @@
 "use client";
 
 import { Component, ReactNode, ErrorInfo } from "react";
+import * as Sentry from "@sentry/nextjs";
 import { AlertTriangle, RefreshCw, ChevronDown, ChevronUp, AlertCircle } from "lucide-react";
+
+interface FallbackProps {
+  error: Error | null;
+  reset: () => void;
+}
 
 interface Props {
   children: ReactNode;
   fallbackTitle?: string;
+  fallbackDescription?: string;
+  retryLabel?: string;
+  onRetry?: () => void;
+  fallback?: ReactNode | ((props: FallbackProps) => ReactNode);
 }
 
 interface State {
@@ -31,11 +41,21 @@ export default class ErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error, errorInfo: ErrorInfo) {
-    console.error("ErrorBoundary caught an error:", error, errorInfo);
+    if (process.env.NODE_ENV !== "production") {
+      console.error("ErrorBoundary caught an error:", error, errorInfo);
+    }
+    // Boundaries swallow the error, so Sentry's global handler never sees it.
+    if (Sentry.getClient()) {
+      Sentry.captureException(error, {
+        contexts: { react: { componentStack: errorInfo.componentStack } },
+        tags: { boundary: this.props.fallbackTitle ?? "widget" },
+      });
+    }
     this.setState({ errorInfo });
   }
 
   handleRetry = () => {
+    this.props.onRetry?.();
     this.setState({
       hasError: false,
       error: null,
@@ -50,8 +70,16 @@ export default class ErrorBoundary extends Component<Props, State> {
 
   render() {
     if (this.state.hasError) {
-      const { fallbackTitle } = this.props;
+      const { fallbackTitle, fallbackDescription, retryLabel, fallback } = this.props;
       const { error, errorInfo, showDetails } = this.state;
+
+      if (typeof fallback === "function") {
+        return fallback({ error, reset: this.handleRetry });
+      }
+
+      if (fallback) {
+        return fallback;
+      }
 
       return (
         <div
@@ -68,7 +96,8 @@ export default class ErrorBoundary extends Component<Props, State> {
             </h3>
 
             <p className="mb-6 max-w-md text-sm text-[#A3A3A3]">
-              An unexpected error occurred while loading this section. You can try again or expand details below for troubleshooting.
+              {fallbackDescription ??
+                "An unexpected error occurred while loading this section. You can try again or expand details below for troubleshooting."}
             </p>
 
             <div className="flex flex-wrap items-center justify-center gap-3">
@@ -78,7 +107,7 @@ export default class ErrorBoundary extends Component<Props, State> {
                 className="flex items-center gap-2 rounded-full bg-[#D2045B] px-5 py-2 text-xs font-semibold text-white shadow-[0_4px_14px_rgba(210,4,91,0.4)] transition-all hover:bg-[#B8043F] hover:shadow-[0_6px_20px_rgba(210,4,91,0.6)] focus:outline-none"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
-                Try Again
+                {retryLabel ?? "Try Again"}
               </button>
 
               <button

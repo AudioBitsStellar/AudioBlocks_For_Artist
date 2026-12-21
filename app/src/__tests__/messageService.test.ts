@@ -1,10 +1,20 @@
-import { describe, it, expect } from "vitest";
+import { beforeAll, describe, it, expect, vi } from "vitest";
+import { getUnreadTotal as getFanUnreadTotal } from "@/services/fanMessagingService";
 import {
   getConversations,
   getConversation,
   getTotalUnreadCount,
+  loadMockConversations,
   sendMessage,
 } from "@/services/messageService";
+
+// Artists-tab conversations only exist as mock fixtures.
+vi.mock("@/lib/featureFlags", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/featureFlags")>();
+  return { ...actual, featureFlags: { ...actual.featureFlags, useMockMessages: true } };
+});
+
+beforeAll(() => loadMockConversations());
 
 describe("messageService", () => {
   it("returns only fan conversations for type 'fan'", () => {
@@ -32,12 +42,12 @@ describe("messageService", () => {
     expect(getConversation(artist.id)?.type).toBe("artist");
   });
 
-  it("counts unread messages across both fan and artist conversations", () => {
-    const expected = [...getConversations("fan"), ...getConversations("artist")].reduce(
-      (sum, c) => sum + c.unreadCount,
-      0
-    );
-    expect(getTotalUnreadCount()).toBe(expected);
+  it("counts fan-inbox unread plus Artists-tab unread (#146)", () => {
+    // The Fans tab renders the fanMessagingService inbox, so the badge must
+    // count that store (muted threads excluded), not this module's legacy
+    // fan mocks, which the Messages page no longer shows.
+    const artistUnread = getConversations("artist").reduce((sum, c) => sum + c.unreadCount, 0);
+    expect(getTotalUnreadCount()).toBe(getFanUnreadTotal() + artistUnread);
   });
 
   it("appends a message to an artist conversation and updates its preview", () => {

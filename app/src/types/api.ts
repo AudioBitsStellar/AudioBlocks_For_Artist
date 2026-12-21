@@ -1,6 +1,9 @@
 // Typed shapes for every API response returned by the AudioBlocks backend.
 // Import from here instead of inlining interface definitions in service files.
 
+import type { ArtistDirectoryStatus } from "@/api/api-endpoint";
+import type { TrackVisibility } from "@/services/trackVisibilityService";
+
 // ── Shared envelope ───────────────────────────────────────────────────────────
 
 export interface ApiEnvelope<T = unknown> {
@@ -24,6 +27,14 @@ export interface AuthUser {
   role: string;
   username?: string;
   name?: string;
+  /**
+   * Whether the address has passed onboarding verification (#459). Left
+   * optional because the backend does not return it yet; `undefined` means
+   * "unknown" and is treated as verified so existing accounts are not locked
+   * out — see `isEmailUnverified()`.
+   */
+  emailVerified?: boolean;
+  aiStudioEnabled?: boolean;
 }
 
 export interface AuthResponse {
@@ -73,7 +84,12 @@ export interface UpdateProfilePayload {
   twitter: string;
 }
 
-export interface ArtistProfileResponse extends ApiEnvelope<ArtistProfile> {}
+export type ArtistProfileResponse = ApiEnvelope<ArtistProfile>;
+
+/** `GET` profile response consumed by `useGetProfile` (artistServices). */
+export interface ProfileResponse {
+  user: AuthUser;
+}
 
 // ── Overview KPIs ─────────────────────────────────────────────────────────────
 
@@ -84,7 +100,7 @@ export interface OverviewKpi {
   mostStreamedRegion: string;
 }
 
-export interface OverviewResponse extends ApiEnvelope<OverviewKpi> {}
+export type OverviewResponse = ApiEnvelope<OverviewKpi>;
 
 // ── Earnings ──────────────────────────────────────────────────────────────────
 
@@ -100,7 +116,7 @@ export interface EarningsSummary {
   data: EarningsDataPoint[];
 }
 
-export interface EarningsResponse extends ApiEnvelope<EarningsSummary> {}
+export type EarningsResponse = ApiEnvelope<EarningsSummary>;
 
 // ── Platform Revenue Breakdown ──────────────────────────────────────────────
 
@@ -116,25 +132,23 @@ export interface PlatformRevenueSummary {
   platforms: PlatformRevenue[];
 }
 
-export interface PlatformRevenueResponse extends ApiEnvelope<PlatformRevenueSummary> {}
+export type PlatformRevenueResponse = ApiEnvelope<PlatformRevenueSummary>;
 
-// ── Transactions ──────────────────────────────────────────────────────────────
+// ── Transactions ───────────────────────────────────────────────────────────
 
-export type TransactionType = "Royalty" | "Sale" | "Payout" | "Refund";
-
-export interface TransactionItem {
-  id: string;
-  type: TransactionType;
-  song?: string;
-  album?: string;
+export interface DashboardTransaction {
+  id: string | number;
+  type: string;
+  song: string;
   value: string;
-  currency: string;
   date: string;
-  status: "completed" | "pending" | "failed";
-  txHash?: string;
+  receiptUrl?: string;
 }
 
-export interface TransactionListResponse extends ApiEnvelope<TransactionItem[]> {}
+export interface TransactionsResponse {
+  success: boolean;
+  data: DashboardTransaction[];
+}
 
 // ── Albums ────────────────────────────────────────────────────────────────────
 
@@ -146,11 +160,14 @@ export interface Album {
   songCount?: number;
 }
 
-export interface AlbumsResponse extends ApiEnvelope<Album[]> {}
+export type AlbumsResponse = ApiEnvelope<Album[]>;
 
+/** Multipart fields sent to `POST /artist/albums` (see albumService). */
 export interface CreateAlbumPayload {
-  title: string;
-  releaseDate?: string;
+  albumTitle: string;
+  genre: string;
+  songTitle: string;
+  purchasePrice: string;
 }
 
 // ── Songs / upload ────────────────────────────────────────────────────────────
@@ -167,10 +184,23 @@ export interface SongMeta {
   marketPrice?: string;
   purchasePrice?: string;
   albumId?: string;
+  /**
+   * Who may find and play this track (#458). Optional because the field is new
+   * in the API contract: a record without it is treated as `public`, which is
+   * how it behaved before the setting existed.
+   */
+  visibility?: TrackVisibility;
+  lyrics?: string;
+  language?: string;
+  lyricsRightsConfirmedAt?: string;
+  lyricsRightsConfirmedBy?: string;
+  tags?: string[];
+  aiGeneratedDescription?: string;
+  aiDescriptionApproved?: boolean;
   createdAt: string;
 }
 
-export interface UploadCoverResponse extends ApiEnvelope<{ cover: string; fileId: string }> {}
+export type UploadCoverResponse = ApiEnvelope<{ cover: string; fileId: string }>;
 
 export interface UploadChunkResponse {
   chunkIndex: number;
@@ -185,102 +215,160 @@ export interface FinalizeSongPayload {
   coverArtPath: string;
   description: string;
   genre: string;
-  composer: string;
+  composer?: string;
+  composers?: string;
+  /** Omitted means the server's default; the upload form sends `private` explicitly. */
+  visibility?: TrackVisibility;
+  lyrics?: string;
+  language?: string;
+  lyricsRightsConfirmed?: boolean;
+  tags?: string[];
 }
 
-export interface FinalizeSongResponse extends ApiEnvelope<SongMeta> {}
+export type FinalizeSongResponse = ApiEnvelope<SongMeta>;
 
-// ── Merch ─────────────────────────────────────────────────────────────────────
+export interface SongVersion {
+  id: string | number;
+  versionNumber: number;
+  createdAt: string;
+  durationSec?: number;
+  loudnessLufs?: number;
+  notes?: string;
+}
+
+export interface ReuploadSongDTO {
+  fileId: string;
+  totalChunks: number;
+  notes?: string;
+  durationSec?: number;
+  loudnessLufs?: number;
+}
+
+// ── Merch ──────────────────────────────────────────────────────────────────
+
+export interface MerchMetric {
+  label: string;
+  value: string;
+  descriptor: string;
+  gradient: string;
+}
 
 export interface MerchItem {
   id: number;
-  name: string;
-  description?: string;
-  price: number;
-  currency: string;
-  imageUrl?: string;
-  inventory?: number;
-  createdAt: string;
+  title: string;
+  detail: string;
+  date: string;
+  time: string;
+  price: string;
+  image: string;
 }
 
-export interface MerchMetric {
-  totalSales: number;
-  revenue: number;
-  topItem?: string;
-}
-
-export interface MerchListResponse extends ApiEnvelope<{
+export interface MerchListResponse {
+  metrics: MerchMetric[];
   items: MerchItem[];
-  metrics: MerchMetric;
-}> {}
+}
 
 export interface CreateMerchPayload {
-  name: string;
-  description?: string;
-  price: number;
-  currency: string;
-  imageUrl?: string;
-  inventory?: number;
+  title: string;
+  detail: string;
+  date: string;
+  time: string;
+  price: string;
+  image?: string;
 }
 
 export type UpdateMerchPayload = Partial<CreateMerchPayload>;
 
 export interface MerchInventoryItem {
-  itemId: number;
-  remaining: number;
+  id: number;
+  title: string;
+  stock: number;
   reserved: number;
+}
+
+export interface MerchOrder {
+  id: number;
+  itemId: number;
+  itemTitle: string;
+  quantity: number;
+  price: string;
+  status: 'pending' | 'processing' | 'shipped' | 'delivered' | 'cancelled';
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface PriceValidation {
   valid: boolean;
-  minPrice: number;
-  maxPrice: number;
-  currency: string;
+  errors: Record<string, string>;
 }
 
-// ── Events ────────────────────────────────────────────────────────────────────
-
-export interface EventItem {
-  id: string;
-  title: string;
-  venue?: string;
-  location?: string;
-  date: string;
-  ticketUrl?: string;
-  description?: string;
-  imageUrl?: string;
-  createdAt: string;
+export interface PriceValidation {
+  valid: boolean;
+  errors: Record<string, string>;
 }
+
+/** Body for placing a merch order. */
+export interface MerchOrderPayload {
+  itemId: number;
+  quantity: number;
+}
+
+// ── Events ─────────────────────────────────────────────────────────────────
 
 export interface EventMetric {
-  upcomingCount: number;
-  totalAttendees: number;
+  label: string;
+  value: string;
+  descriptor: string;
+  gradient: string;
 }
 
-export interface EventListResponse extends ApiEnvelope<{
-  events: EventItem[];
-  metrics: EventMetric;
-}> {}
+export interface EventItem {
+  id: string | number;
+  title: string;
+  tickets: string;
+  date: string;
+  time: string;
+  price: string;
+  image: string;
+}
+
+export interface EngagementTrendPoint {
+  date: string;
+  score: number;
+  attendees: number;
+}
+
+export interface EventEngagement {
+  metrics: EventMetric[];
+  trend: EngagementTrendPoint[];
+}
+
+export interface EventListResponse {
+  metrics: EventMetric[];
+  engagement: EventEngagement;
+  items: EventItem[];
+}
 
 export interface CreateEventPayload {
   title: string;
-  venue?: string;
-  location?: string;
+  tickets: string;
   date: string;
-  ticketUrl?: string;
-  description?: string;
-  imageUrl?: string;
+  time: string;
+  price: string;
+  image?: string;
 }
 
 export type UpdateEventPayload = Partial<CreateEventPayload>;
 
-// ── Analytics ─────────────────────────────────────────────────────────────────
+// ── Analytics ──────────────────────────────────────────────────────────────
 
 export interface AnalyticsSummary {
   totalPlays: number;
   uniqueListeners: number;
   engagementRate: number;
   growthPercentage: number;
+  engagementTrendPercentage?: number;
+  listenerGrowthPercentage?: number;
 }
 
 export interface PlayTrendData {
@@ -294,14 +382,52 @@ export interface GeographicData {
   plays: number;
 }
 
+export interface AgeDemographic {
+  range: string;
+  percentage: number;
+}
+
+export interface GenderDemographic {
+  category: string;
+  percentage: number;
+}
+
+export interface DeviceDemographic {
+  device: string;
+  percentage: number;
+}
+
+export interface DemographicsData {
+  age: AgeDemographic[];
+  gender: GenderDemographic[];
+  device: DeviceDemographic[];
+}
+
 export interface AnalyticsData {
   summary: AnalyticsSummary;
   playTrends: PlayTrendData[];
   geographicDistribution: GeographicData[];
+  demographics?: DemographicsData;
   period: "last30days" | "last90days";
+  insights?: AnalyticsInsights;
 }
 
-export interface AnalyticsResponse extends ApiEnvelope<AnalyticsData> {}
+export interface AnalyticsInsights {
+  peakListeningHours: string;
+  topPerformingTrackPlays: number;
+  topPerformingTrackGrowthPercentage: number;
+  listenerRetentionPercentage: number;
+}
+
+export interface AnalyticsResponse {
+  success: boolean;
+  data: AnalyticsData;
+}
+
+export interface AnalyticsSummaryResponse {
+  success: boolean;
+  data: AnalyticsSummary;
+}
 
 // ── On-chain (Soroban / Stellar) ──────────────────────────────────────────────
 
@@ -362,7 +488,7 @@ export interface SubmitSongTransferResponse {
 
 // ── Notification preferences ──────────────────────────────────────────────────
 
-export type NotificationEventKey = "newFan" | "earnings" | "eventReminder";
+export type NotificationEventKey = "newFan" | "earnings" | "eventReminder" | "qualityCheck";
 export type NotificationChannel = "email" | "inApp";
 
 export type NotificationPreferences = Record<
@@ -370,7 +496,106 @@ export type NotificationPreferences = Record<
   Record<NotificationChannel, boolean>
 >;
 
-export interface NotificationPreferencesResponse extends ApiEnvelope<NotificationPreferences> {}
+export type NotificationPreferencesResponse = ApiEnvelope<NotificationPreferences>;
+
+// ── Artist directory ───────────────────────────────────────────────────────
+
+/** One row of the admin artist directory. */
+export interface ArtistDirectoryEntry {
+  id: string;
+  /** Display name, falling back to the handle when the artist has no stage name. */
+  name: string;
+  handle: string;
+  email?: string;
+  profileImage?: string;
+  status: Exclude<ArtistDirectoryStatus, "all">;
+  joinedAt?: string;
+  songCount?: number;
+  albumCount?: number;
+  totalEarnings?: number;
+}
+
+export interface ArtistDirectoryResponse {
+  success: boolean;
+  data: ArtistDirectoryEntry[];
+  meta?: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+}
+
+// ── Comments ───────────────────────────────────────────────────────────────
+
+export interface DashboardComment {
+  id: string | number;
+  name: string;
+  time: string;
+  comment: string;
+  avatar?: string;
+  attachmentUrl?: string;
+  attachmentName?: string;
+  isArtist?: boolean;
+  songId?: string;
+}
+
+export interface CommentsResponse {
+  success: boolean;
+  data: DashboardComment[];
+}
+
+export interface CreateCommentPayload {
+  comment: string;
+  attachment?: File;
+}
+
+export interface CreateCommentResponse {
+  success: boolean;
+  data: DashboardComment;
+}
+
+// ── Notifications ──────────────────────────────────────────────────────────
+
+/** An in-app notification about something that happened to the artist. */
+export interface ArtistNotification {
+  id: string;
+  /** Same keys as the notification preferences, so each kind can be muted in settings. */
+  kind: NotificationEventKey;
+  title: string;
+  message: string;
+  /** ISO 8601 timestamp. */
+  createdAt: string;
+  read: boolean;
+  /** Dashboard route to open when the notification is selected. */
+  href?: string;
+}
+
+// ── Royalty distribution ───────────────────────────────────────────────────
+
+/** Response after submitting a royalty split transaction. */
+export interface SubmitRoyaltySplitResponse {
+  txHash: string;
+  songId: string;
+  splitId: string;
+  recipients: Array<{
+    address: string;
+    basisPoints: number;
+  }>;
+}
+
+/** A royalty distribution record. */
+export interface RoyaltyDistribution {
+  songId: string;
+  splitId: string;
+  recipients: Array<{
+    address: string;
+    basisPoints: number;
+    sharePercentage: number;
+  }>;
+  totalBasisPoints: number;
+  createdAt: string;
+}
 
 // ── Pagination meta ───────────────────────────────────────────────────────────
 
@@ -383,4 +608,16 @@ export interface PaginationMeta {
 
 export interface PaginatedResponse<T> extends ApiEnvelope<T[]> {
   meta: PaginationMeta;
+}
+
+// ── Fan perks (#573) ──────────────────────────────────────────────────────────
+
+/** A perk record as returned by `/artists/me/perks`. */
+export interface FanPerk {
+  id: string;
+  title: string;
+  description: string;
+  minimumTier: "BRONZE" | "SILVER" | "GOLD" | "PLATINUM";
+  createdAt: string;
+  updatedAt: string;
 }
