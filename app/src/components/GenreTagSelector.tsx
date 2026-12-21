@@ -1,138 +1,120 @@
 "use client";
 
-import React, { useState, useCallback } from "react";
-import { X, Tag as TagIcon, Plus } from "lucide-react";
-import { PRESET_GENRES, GenreTagSelectorProps } from "@/types/genre";
+import { useState } from "react";
+import { X } from "lucide-react";
 
-export const GenreTagSelector: React.FC<GenreTagSelectorProps> = ({
-  selectedGenre,
-  selectedTags,
-  onGenreChange,
-  onTagsChange,
-  maxTags = 10,
-  disabled = false,
-}) => {
-  const [tagInput, setTagInput] = useState("");
-  const [error, setError] = useState<string | null>(null);
+const AVAILABLE_GENRES = [
+  "Afrobeats",
+  "Amapiano",
+  "Blues",
+  "Classical",
+  "Country",
+  "Electronic",
+  "Gospel",
+  "Hip-Hop",
+  "Jazz",
+  "Latin",
+  "Pop",
+  "R&B",
+  "Reggae",
+  "Rock",
+  "Soul",
+];
 
-  const addTag = useCallback(
-    (tagToOffer: string) => {
-      const sanitized = tagToOffer
-        .trim()
-        .toLowerCase()
-        .replace(/[^a-z0-9-]/g, "");
-      if (!sanitized) return;
+export interface GenreTagSelectorProps {
+  /** Currently selected genres. */
+  value?: string[];
+  /** Maximum number of genres the user may select (default: 3). */
+  maxSelections?: number;
+  /** Called with the new selection every time it changes. */
+  onChange?: (genres: string[]) => void;
+}
 
-      if (selectedTags.includes(sanitized)) {
-        setError(`Tag "${sanitized}" is already added.`);
-        return;
-      }
+/**
+ * Lets users pick music genres by toggling pill-shaped tags.
+ * Selected genres appear above the available list as removable chips.
+ */
+export default function GenreTagSelector({
+  value,
+  maxSelections = 3,
+  onChange,
+}: GenreTagSelectorProps) {
+  const [internalSelected, setInternalSelected] = useState<string[]>([]);
+  const isControlled = value !== undefined;
+  const selected = isControlled ? value : internalSelected;
 
-      if (selectedTags.length >= maxTags) {
-        setError(`Maximum limit of ${maxTags} tags reached.`);
-        return;
-      }
+  const updateSelected = (next: string[]) => {
+    if (!isControlled) setInternalSelected(next);
+    onChange?.(next);
+  };
 
-      setError(null);
-      onTagsChange([...selectedTags, sanitized]);
-      setTagInput("");
-    },
-    [selectedTags, maxTags, onTagsChange]
-  );
-
-  const removeTag = useCallback(
-    (tagToRemove: string) => {
-      onTagsChange(selectedTags.filter((t) => t !== tagToRemove));
-      setError(null);
-    },
-    [selectedTags, onTagsChange]
-  );
-
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter" || e.key === ",") {
-      e.preventDefault();
-      addTag(tagInput);
+  const toggleGenre = (genre: string) => {
+    if (selected.includes(genre)) {
+      updateSelected(selected.filter((g) => g !== genre));
+    } else if (selected.length < maxSelections) {
+      updateSelected([...selected, genre]);
     }
   };
 
+  const removeGenre = (genre: string) => {
+    updateSelected(selected.filter((g) => g !== genre));
+  };
+
+  const isAtMax = selected.length >= maxSelections;
+
   return (
-    <div className="space-y-4">
-      {/* Primary Genre Selection */}
-      <div>
-        <label
-          htmlFor="primary-genre-select"
-          className="block text-sm font-medium text-gray-200 mb-1"
-        >
-          Primary Genre <span className="text-pink-500">*</span>
-        </label>
-        <select
-          id="primary-genre-select"
-          value={selectedGenre}
-          onChange={(e) => onGenreChange(e.target.value)}
-          disabled={disabled}
-          className="w-full bg-[#18181B] border border-gray-700 text-white rounded-lg px-3 py-2.5 focus:ring-2 focus:ring-pink-500 focus:outline-none disabled:opacity-50"
-        >
-          <option value="">Select a genre...</option>
-          {PRESET_GENRES.map((g) => (
-            <option key={g.id} value={g.id}>
-              {g.label}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      {/* Secondary Tags Entry */}
-      <div>
-        <label htmlFor="tag-input" className="block text-sm font-medium text-gray-200 mb-1">
-          Tags (Max {maxTags})
-        </label>
-        <div className="flex gap-2">
-          <div className="relative flex-1">
-            <TagIcon className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
-            <input
-              id="tag-input"
-              type="text"
-              value={tagInput}
-              onChange={(e) => setTagInput(e.target.value)}
-              onKeyDown={handleKeyDown}
-              disabled={disabled || selectedTags.length >= maxTags}
-              placeholder="Add tag and press Enter..."
-              className="w-full bg-[#18181B] border border-gray-700 text-white pl-9 pr-3 py-2 rounded-lg text-sm focus:ring-2 focus:ring-pink-500 focus:outline-none disabled:opacity-50"
-            />
-          </div>
-          <button
-            type="button"
-            onClick={() => addTag(tagInput)}
-            disabled={disabled || !tagInput.trim() || selectedTags.length >= maxTags}
-            className="px-4 py-2 bg-pink-600 hover:bg-pink-700 disabled:bg-gray-800 text-white text-sm font-semibold rounded-lg transition-colors flex items-center gap-1"
-          >
-            <Plus className="h-4 w-4" /> Add
-          </button>
-        </div>
-
-        {error && <p className="text-xs text-red-400 mt-1">{error}</p>}
-
-        {/* Selected Tags Chips */}
-        <div className="flex flex-wrap gap-2 mt-3" aria-label="Selected Tags">
-          {selectedTags.map((tag) => (
+    <div aria-label="Genre selector">
+      {/* Selected chips */}
+      {selected.length > 0 && (
+        <div className="mb-3 flex flex-wrap gap-2" aria-label="Selected genres">
+          {selected.map((genre) => (
             <span
-              key={tag}
-              className="inline-flex items-center gap-1 px-3 py-1 bg-white/10 text-pink-300 rounded-full text-xs font-medium border border-pink-500/20"
+              key={genre}
+              className="flex items-center gap-1 rounded-full bg-[#D2045B] px-3 py-1 text-xs font-medium text-white"
             >
-              #{tag}
+              {genre}
               <button
                 type="button"
-                onClick={() => removeTag(tag)}
-                disabled={disabled}
-                aria-label={`Remove tag ${tag}`}
-                className="hover:text-white transition-colors"
+                onClick={() => removeGenre(genre)}
+                aria-label={`Remove ${genre}`}
+                className="ml-0.5 rounded-full p-0.5 hover:bg-white/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
               >
-                <X className="h-3 w-3" />
+                <X className="h-3 w-3" aria-hidden="true" />
               </button>
             </span>
           ))}
         </div>
+      )}
+
+      {isAtMax && (
+        <p className="mb-2 text-xs text-[#A3A3A3]" role="status">
+          Maximum of {maxSelections} genres selected.
+        </p>
+      )}
+
+      {/* Available genre tags */}
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Available genres">
+        {AVAILABLE_GENRES.map((genre) => {
+          const isSelected = selected.includes(genre);
+          const isDisabled = isAtMax && !isSelected;
+          return (
+            <button
+              key={genre}
+              type="button"
+              onClick={() => toggleGenre(genre)}
+              disabled={isDisabled}
+              aria-pressed={isSelected}
+              className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D2045B] ${
+                isSelected
+                  ? "border-[#D2045B] bg-[#D2045B]/20 text-[#D2045B]"
+                  : "border-[#2E2E2E] bg-[#111111] text-[#A3A3A3] hover:border-[#885FA8] hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+              }`}
+            >
+              {genre}
+            </button>
+          );
+        })}
       </div>
     </div>
   );
-};
+}

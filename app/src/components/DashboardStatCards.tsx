@@ -1,115 +1,102 @@
 "use client";
 
-import React from "react";
-import { Play, Users, DollarSign, TrendingUp, TrendingDown } from "lucide-react";
-import { Skeleton } from "@/components/shared/Skeleton";
+import { TrendingUp, TrendingDown, Minus } from "lucide-react";
 
 export interface StatCardData {
   title: string;
   value: string;
-  change: number;
-  icon: React.ReactNode;
-  accentColor: string;
+  change?: number;
+  changeLabel?: string;
+  loading?: boolean;
+  error?: string;
 }
 
-interface DashboardStatCardsProps {
-  plays?: number;
-  followers?: number;
-  earningsXlm?: number;
-  earningsUsd?: number;
-  isLoading?: boolean;
-  isError?: boolean;
+interface StatCardProps extends StatCardData {}
+
+function TrendIcon({ change }: { change: number }) {
+  if (change > 0) return <TrendingUp className="h-4 w-4 text-green-400" aria-hidden="true" />;
+  if (change < 0) return <TrendingDown className="h-4 w-4 text-red-400" aria-hidden="true" />;
+  return <Minus className="h-4 w-4 text-[#A3A3A3]" aria-hidden="true" />;
 }
 
-export const DashboardStatCards: React.FC<DashboardStatCardsProps> = ({
-  plays = 0,
-  followers = 0,
-  earningsUsd = 0,
-  isLoading = false,
-  isError = false,
-}) => {
-  if (isLoading) {
+function StatCardSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label="Loading stat"
+      className="rounded-xl border border-[#1F1F1F] bg-[#111111] p-5"
+    >
+      <div className="mb-3 h-4 w-2/3 animate-pulse rounded bg-[#2A2A2A]" aria-hidden="true" />
+      <div className="h-7 w-1/2 animate-pulse rounded bg-[#2A2A2A]" aria-hidden="true" />
+    </div>
+  );
+}
+
+function StatCard({ title, value, change, changeLabel, loading, error }: StatCardProps) {
+  if (loading) return <StatCardSkeleton />;
+
+  if (error) {
     return (
       <div
-        className="grid grid-cols-1 md:grid-cols-3 gap-5"
-        role="status"
-        aria-label="Loading stat cards"
+        role="alert"
+        className="rounded-xl border border-red-900/40 bg-[#111111] p-5"
       >
-        {Array.from({ length: 3 }).map((_, i) => (
-          <div key={i} className="bg-[#121214] border border-gray-800 rounded-xl p-5 space-y-3">
-            <div className="flex justify-between items-center">
-              <Skeleton className="h-4 w-24 rounded" />
-              <Skeleton className="h-8 w-8 rounded-full" />
-            </div>
-            <Skeleton className="h-8 w-32 rounded" />
-            <Skeleton className="h-4 w-20 rounded" />
-          </div>
-        ))}
+        <p className="mb-1 text-sm text-[#A3A3A3]">{title}</p>
+        <p className="text-sm text-red-400">{error}</p>
       </div>
     );
   }
 
-  if (isError) {
-    return (
-      <div className="bg-red-950/40 border border-red-800/50 rounded-xl p-4 text-red-300 text-sm">
-        Failed to load artist metrics. Please refresh or check connection.
-      </div>
-    );
-  }
-
-  const cards: StatCardData[] = [
-    {
-      title: "Total Plays",
-      value: plays.toLocaleString("en-US"),
-      change: 14.8,
-      icon: <Play className="h-5 w-5 text-purple-400" />,
-      accentColor: "from-purple-500/20 to-purple-600/5",
-    },
-    {
-      title: "Followers",
-      value: followers.toLocaleString("en-US"),
-      change: 8.2,
-      icon: <Users className="h-5 w-5 text-blue-400" />,
-      accentColor: "from-blue-500/20 to-blue-600/5",
-    },
-    {
-      title: "Total Earnings",
-      value: `$${earningsUsd.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
-      change: 22.5,
-      icon: <DollarSign className="h-5 w-5 text-emerald-400" />,
-      accentColor: "from-emerald-500/20 to-emerald-600/5",
-    },
-  ];
+  const hasChange = change !== undefined;
+  const trendColor =
+    !hasChange || change === 0
+      ? "text-[#A3A3A3]"
+      : change > 0
+        ? "text-green-400"
+        : "text-red-400";
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-      {cards.map((card, idx) => (
-        <div
-          key={idx}
-          className={`relative overflow-hidden bg-gradient-to-b ${card.accentColor} bg-[#121214] border border-gray-800/80 hover:border-gray-700 rounded-xl p-5 transition-all duration-200 shadow-md`}
-        >
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-sm font-medium text-gray-400">{card.title}</span>
-            <div className="p-2 bg-white/5 rounded-lg border border-white/10">{card.icon}</div>
-          </div>
-
-          <div className="flex items-baseline justify-between">
-            <h3 className="text-2xl font-bold text-white tracking-tight">{card.value}</h3>
-            <span
-              className={`inline-flex items-center text-xs font-semibold ${
-                card.change >= 0 ? "text-emerald-400" : "text-rose-400"
-              }`}
-            >
-              {card.change >= 0 ? (
-                <TrendingUp className="h-3 w-3 mr-1" />
-              ) : (
-                <TrendingDown className="h-3 w-3 mr-1" />
-              )}
-              {card.change >= 0 ? `+${card.change}%` : `${card.change}%`}
-            </span>
-          </div>
+    <article
+      aria-label={title}
+      className="rounded-xl border border-[#1F1F1F] bg-[#111111] p-5 transition-colors hover:border-[#2E2E2E]"
+    >
+      <p className="mb-1 text-sm text-[#A3A3A3]">{title}</p>
+      <p className="text-2xl font-bold text-white">{value}</p>
+      {hasChange && (
+        <div className={`mt-2 flex items-center gap-1 text-xs ${trendColor}`}>
+          <TrendIcon change={change} />
+          <span>
+            {change > 0 ? "+" : ""}
+            {change}%{changeLabel ? ` ${changeLabel}` : ""}
+          </span>
         </div>
+      )}
+    </article>
+  );
+}
+
+export interface DashboardStatCardsProps {
+  cards: StatCardData[];
+}
+
+export default function DashboardStatCards({ cards }: DashboardStatCardsProps) {
+  if (!cards || cards.length === 0) {
+    return (
+      <p className="text-sm text-[#6F6F6F]" role="status">
+        No stats available.
+      </p>
+    );
+  }
+
+  return (
+    <div
+      className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
+      aria-label="Dashboard statistics"
+    >
+      {cards.map((card, index) => (
+        <StatCard key={`${card.title}-${index}`} {...card} />
       ))}
     </div>
   );
-};
+}

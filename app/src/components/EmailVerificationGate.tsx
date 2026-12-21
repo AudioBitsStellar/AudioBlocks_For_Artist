@@ -1,27 +1,59 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
-import { useEmailVerification } from "@/hooks/useEmailVerification";
+import { Mail } from "lucide-react";
+
+interface EmailVerificationGateProps {
+  /** Email address the verification was sent to. */
+  email?: string;
+  /** Called when the user requests a resend. */
+  onResend?: () => void;
+}
 
 /**
- * Holds the dashboard back until the backend reports the artist's email as
- * verified (#459, #519).
- *
- * Only an explicit `emailVerified: false` is diverted. An account without that
- * field passes straight through, and so does a failed profile request, so the
- * gate can never lock an existing artist out.
- *
- * Nothing renders while the profile loads, because the answer is not known yet.
+ * Renders a full-page verification prompt when a user has not yet confirmed
+ * their email address. Children are only shown once the gate is bypassed;
+ * when used as a standalone gate the caller controls routing away from it.
  */
-export default function EmailVerificationGate({ children }: { children: ReactNode }) {
-  const router = useRouter();
-  const { requiresVerification, isLoading } = useEmailVerification();
+export default function EmailVerificationGate({
+  email,
+  onResend,
+}: EmailVerificationGateProps) {
+  return (
+    <main
+      className="flex min-h-screen flex-col items-center justify-center bg-[#0A0A0A] px-4 text-center"
+      aria-labelledby="verify-heading"
+    >
+      <div className="mb-6 flex h-16 w-16 items-center justify-center rounded-full bg-[#1A1A1A]">
+        <Mail className="h-8 w-8 text-[#D2045B]" aria-hidden="true" />
+      </div>
 
-  useEffect(() => {
-    if (requiresVerification) router.replace("/verify-email");
-  }, [requiresVerification, router]);
+      <h1
+        id="verify-heading"
+        className="mb-2 text-2xl font-semibold text-white"
+      >
+        Verify your email
+      </h1>
 
-  if (isLoading || requiresVerification) return null;
-  return <>{children}</>;
+      <p className="mb-1 max-w-sm text-sm text-[#A3A3A3]">
+        We sent a verification link to
+      </p>
+      {email && (
+        <p className="mb-6 max-w-sm text-sm font-medium text-white">{email}</p>
+      )}
+      <p className="mb-8 max-w-sm text-sm text-[#A3A3A3]">
+        Click the link in that email to continue. Check your spam folder if you
+        don&apos;t see it.
+      </p>
+
+      {onResend && (
+        <button
+          type="button"
+          onClick={onResend}
+          className="rounded-full border border-[#2E2E2E] bg-[#111111] px-6 py-2.5 text-sm font-medium text-white transition-colors hover:border-[#885FA8]"
+        >
+          Resend verification email
+        </button>
+      )}
+    </main>
+  );
 }
