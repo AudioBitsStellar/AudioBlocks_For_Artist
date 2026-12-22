@@ -1,10 +1,24 @@
-export default function ListenerAnalyticsUnavailable({ title }: { title: string }) {
+"use client";
+
+/**
+ * Shown in place of listener analytics charts when data is not yet available
+ * (e.g. the artist has no streams or the feature is behind a flag).
+ */
+export default function ListenerAnalyticsUnavailable() {
   return (
-    <section className="bg-[#1f2622] border border-[#2d3d2d] rounded-lg p-6 mb-8">
-      <h2 className="text-white text-lg font-semibold mb-2">{title}</h2>
-      <p className="text-gray-400 text-sm">
-        Listener location and demographics aren&apos;t available yet.
+    <div
+      role="status"
+      aria-label="Listener analytics unavailable"
+      className="flex flex-col items-center justify-center rounded-xl border border-[#1F1F1F] bg-[#111111] px-6 py-12 text-center"
+    >
+      <p className="text-sm font-medium text-[#A3A3A3]">
+        Listener analytics are not yet available.
       </p>
-    </section>
+      <p className="mt-1 text-xs text-[#6F6F6F]">
+        Start sharing your music to see detailed listener insights here.
+      </p>
+    </div>
   );
 }
+
+export { ListenerAnalyticsUnavailable };
