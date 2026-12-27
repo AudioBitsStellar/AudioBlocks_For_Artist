@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import EmptyState from "@/components/shared/EmptyState";
+import { formatDate } from "@/utils/date";
 import NewFanMessageModal from "@/components/fanMessaging/NewFanMessageModal";
 import {
   findConversations,
@@ -44,7 +45,7 @@ function formatDayLabel(iso: string): string {
   if (date.toDateString() === today) return "Today";
   const yesterday = new Date(Date.now() - 86_400_000).toDateString();
   if (date.toDateString() === yesterday) return "Yesterday";
-  return date.toLocaleDateString([], { month: "short", day: "numeric" });
+  return formatDate(date, "short");
 }
 
 function ConversationRow({

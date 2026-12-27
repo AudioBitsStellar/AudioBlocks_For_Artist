@@ -16,6 +16,7 @@ import useEarningsServices from "@/services/earningsService";
 import { colorTokens } from "@/theme/colors";
 import { getDisplayNameFromToken } from "@/utils/jwt";
 import { downloadCsv, escapeCsvValue } from "@/utils/csv";
+import { formatDate } from "@/utils/date";
 import {
   assetsIn,
   formatAssetAmount,
@@ -131,7 +132,7 @@ export default function EarningsRoyalties() {
         <h1 className="text-lg font-bold">Earnings & Royalties Report</h1>
         <p className="text-sm">Artist: {getDisplayNameFromToken()}</p>
         <p className="text-sm">Date range: {rangeLabel}</p>
-        <p className="text-sm">Generated: {new Date().toLocaleDateString()}</p>
+        <p className="text-sm">Generated: {formatDate(new Date(), "full")}</p>
       </div>
 
       <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
@@ -332,7 +333,7 @@ export default function EarningsRoyalties() {
                         {formatAssetAmount(record.amount, asset)}
                       </p>
                       <p className="text-text-muted">
-                        {new Date(record.createdAt).toLocaleDateString()}
+                        {formatDate(record.createdAt, "full")}
                       </p>
                     </div>
                     <span className="rounded-full bg-surface-raised px-3 py-1 text-xs text-text-muted">

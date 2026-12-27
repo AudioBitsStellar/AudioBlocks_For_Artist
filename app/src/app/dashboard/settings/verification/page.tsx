@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { BadgeCheck, Clock, SearchCheck, Info, CheckCircle2, AlertCircle } from "lucide-react";
 import VerifiedBadge from "@/components/common/VerifiedBadge";
+import { formatDate } from "@/utils/date";
 import VerificationApplicationModal from "@/components/common/modals/VerificationApplicationModal";
 import ConfirmationDialog from "@/components/shared/ConfirmationDialog";
 import {
@@ -156,7 +157,7 @@ export default function VerificationSettingsPage() {
           <div className="space-y-1">
             <p>
               Your verification application was logged on{" "}
-              <strong>{submittedAt ? new Date(submittedAt).toLocaleDateString() : "recently"}</strong>. Our reviewers verify ownership of the linked external profiles to protect creators against impersonation.
+              <strong>{submittedAt ? formatDate(submittedAt, "full") : "recently"}</strong>. Our reviewers verify ownership of the linked external profiles to protect creators against impersonation.
             </p>
             <p className="text-amber-300">
               Note: If you made an error in your submitted link, you can withdraw your request below and submit again.
@@ -241,7 +242,7 @@ export default function VerificationSettingsPage() {
                 {submittedAt && (
                   <div className="flex gap-2">
                     <dt className="font-medium text-text">Submitted:</dt>
-                    <dd>{new Date(submittedAt).toLocaleString()}</dd>
+                    <dd>{formatDate(submittedAt, "datetime")}</dd>
                   </div>
                 )}
               </dl>

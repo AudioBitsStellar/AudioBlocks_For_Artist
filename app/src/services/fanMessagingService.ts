@@ -9,6 +9,7 @@
  */
 
 import { notifyInboxUnreadChanged } from "@/services/inboxEvents";
+import { formatDate } from "@/utils/date";
 import {
   filterConversations,
   groupMessagesByDay,
@@ -314,5 +315,5 @@ export function getGroupedMessages(conversationId: number, now?: Date): MessageD
 }
 
 export function formatFanMessageTime(iso: string): string {
-  return new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  return formatDate(iso, "time");
 }

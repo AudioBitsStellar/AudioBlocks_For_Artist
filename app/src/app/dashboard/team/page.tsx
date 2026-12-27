@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Users } from "lucide-react";
 import Breadcrumb from "@/components/Breadcrumb";
+import { formatDate as formatDisplayDate } from "@/utils/date";
 import EmptyState from "@/components/shared/EmptyState";
 import ConfirmationDialog from "@/components/shared/ConfirmationDialog";
 import AuditTrailPanel from "@/components/AuditTrailPanel";
@@ -35,11 +36,7 @@ const ERROR_COPY: Record<TeamErrorCode, string> = {
 
 function formatDate(at: number): string {
   if (!at) return "—";
-  return new Date(at).toLocaleDateString(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
+  return formatDisplayDate(at, "full");
 }
 
 export default function TeamPage() {

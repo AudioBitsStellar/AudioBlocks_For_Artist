@@ -18,6 +18,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { explorerAccountUrl } from "@/lib/horizon";
+import { formatDate } from "@/utils/date";
 import MockDataBadge from "./MockDataBadge";
 import {
   formatAmount,
@@ -30,7 +31,7 @@ import {
 
 function formatDateTime(iso: string | null): string {
   if (!iso) return "—";
-  return new Date(iso).toLocaleString(undefined, { dateStyle: "medium" });
+  return formatDate(iso, "full");
 }
 
 /** Sentence-cased for the breakdown list, where a lowercase label reads broken. */

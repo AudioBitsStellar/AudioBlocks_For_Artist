@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Copy, Link2, RotateCw, Trash2, UserPlus, Users } from "lucide-react";
 import { toast } from "sonner";
 import Breadcrumb from "@/components/Breadcrumb";
+import { formatDate } from "@/utils/date";
 import EmptyState from "@/components/shared/EmptyState";
 import ConfirmationDialog from "@/components/shared/ConfirmationDialog";
 import CollaboratorInviteModal from "@/components/common/modals/CollaboratorInviteModal";
@@ -18,9 +19,9 @@ import {
 import { INVITE_ROLE_LABELS } from "@/services/collaboratorService";
 
 const STATUS_STYLES: Record<CollaboratorInvite["status"], string> = {
-  pending: "bg-[#D2045B]/15 text-[#D2045B]",
-  accepted: "bg-emerald-500/15 text-emerald-400",
-  revoked: "bg-[#2A2A2A] text-[#A3A3A3]",
+  pending: "bg-primary/15 text-primary",
+  accepted: "bg-success/15 text-success",
+  revoked: "bg-surface-raised text-text-muted",
 };
 
 export default function CollaboratorsPage() {
@@ -113,7 +114,7 @@ export default function CollaboratorsPage() {
                   <p className="font-semibold text-text">{invite.email}</p>
                   <p className="text-sm text-text-muted">
                     {INVITE_ROLE_LABELS[invite.role]} · invited{" "}
-                    {new Date(invite.invitedAt).toLocaleDateString()}
+                    {formatDate(invite.invitedAt, "full")}
                   </p>
                   {invite.message && (
                     <p className="mt-1 text-sm text-text-muted">&ldquo;{invite.message}&rdquo;</p>

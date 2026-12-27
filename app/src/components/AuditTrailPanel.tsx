@@ -13,6 +13,7 @@ import {
   type AuditOutcome,
 } from "@/services/auditLogService";
 import { useAuditLog } from "@/hooks/useAuditLog";
+import { formatDate } from "@/utils/date";
 
 /** Rows the panel understands as one group each. */
 const ACTION_GROUPS: Record<string, Array<AuditAction>> = {
@@ -209,7 +210,7 @@ export default function AuditTrailPanel({ limit = 12 }: AuditTrailPanelProps) {
                 dateTime={new Date(entry.at).toISOString()}
                 className="text-xs text-text-muted tabular-nums"
               >
-                {new Date(entry.at).toLocaleString()}
+                {formatDate(entry.at, "datetime")}
               </time>
             </li>
           ))}

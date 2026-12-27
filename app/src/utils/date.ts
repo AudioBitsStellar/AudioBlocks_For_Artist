@@ -11,9 +11,10 @@
  *   formatDate(new Date(), 'short');              // "Jul 24"
  *   formatDate(new Date(), 'full');               // "July 24, 2026"
  *   formatDate(new Date(), 'datetime');           // "Jul 24, 2026, 3:14 PM"
+ *   formatDate(new Date(), 'time');               // "3:14 PM"
  */
 
-export type DatePreset = "relative" | "short" | "full" | "datetime";
+export type DatePreset = "relative" | "short" | "full" | "datetime" | "time";
 
 const DEFAULT_LOCALE = "en-US";
 
@@ -42,6 +43,13 @@ function formatDateTime(date: Date, locale: string): string {
     month: "short",
     day: "numeric",
     year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(date);
+}
+
+function formatTime(date: Date, locale: string): string {
+  return new Intl.DateTimeFormat(locale, {
     hour: "numeric",
     minute: "2-digit",
   }).format(date);
@@ -104,6 +112,8 @@ export function formatDate(
       return formatFull(date, locale);
     case "datetime":
       return formatDateTime(date, locale);
+    case "time":
+      return formatTime(date, locale);
     case "short":
     default:
       return formatShort(date, locale);
@@ -115,4 +125,5 @@ export const DateFormats = {
   short: "short",
   full: "full",
   datetime: "datetime",
+  time: "time",
 } as const satisfies Record<DatePreset, DatePreset>;

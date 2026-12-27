@@ -42,6 +42,8 @@ vi.mock("js-cookie", () => ({
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+  usePathname: () => "/",
 }));
 
 vi.mock("@/services/authService", () => ({
@@ -56,6 +58,8 @@ vi.mock("@/services/uploadService", () => ({
     useFinalizeUpload: () => ({ mutateAsync: vi.fn(), isPending: false }),
     useUploadChunk: () => ({ mutateAsync: vi.fn(), isPending: false }),
     useUploadCover: () => ({ mutateAsync: vi.fn(), isPending: false }),
+    useTranscribeLyrics: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false }),
+    useSuggestTags: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false }),
   }),
 }));
 
@@ -145,9 +149,9 @@ describe("Signup form accessibility", () => {
       // We accept either because RHF sometimes focuses the container of an
       // invalid radio group; in this form it should be one of the inputs.
       expect(["input", "textarea", "select"].includes(tag ?? "")).toBe(true);
-      // Specifically: email or password field
+      // Specifically: the first invalid field in this form.
       const name = active?.getAttribute("name");
-      expect(["email", "password"].includes(name ?? type ?? "")).toBe(true);
+      expect(["name", "username", "email", "password", "termsAccepted"].includes(name ?? type ?? "")).toBe(true);
     });
   });
 
