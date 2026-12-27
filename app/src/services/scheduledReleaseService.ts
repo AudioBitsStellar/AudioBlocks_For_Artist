@@ -1,3 +1,5 @@
+import { formatDate } from "@/utils/date";
+
 export type ReleaseMode = "song" | "album";
 export type ScheduledReleaseStatus = "scheduled" | "published";
 
@@ -53,5 +55,5 @@ export function publishDueReleases(now: Date = new Date()): ScheduledRelease[] {
 }
 
 export function formatScheduledAt(iso: string): string {
-  return new Date(iso).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+  return formatDate(iso, "datetime");
 }

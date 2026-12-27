@@ -4,6 +4,7 @@ import { ChangeEvent, FormEvent, useRef, useState } from "react";
 import { Send, Paperclip, User, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
 import { sanitize } from "@/utils/sanitize";
+import { formatDate } from "@/utils/date";
 import { COMMENT_ATTACHMENT_RULES, toAcceptAttribute, validateFile } from "@/utils/fileValidation";
 import EmptyState from "./shared/EmptyState";
 import { SkeletonList } from "./shared/Skeleton";
@@ -18,7 +19,7 @@ const formatCommentTime = (time: string) => {
   const date = new Date(time);
   if (Number.isNaN(date.getTime())) return time;
 
-  return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  return formatDate(date, "time");
 };
 
 const getAvatarColor = (comment: DashboardComment, index: number) => {

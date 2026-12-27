@@ -34,8 +34,14 @@ export default function LoginPage() {
   const {
     register,
     handleSubmit,
+    setFocus,
     formState: { errors, isSubmitting },
   } = useForm<LoginEmailPayload>({ resolver: zodResolver(loginFormSchema) });
+
+  const onInvalid = (fieldErrors: Partial<Record<keyof LoginEmailPayload, unknown>>) => {
+    if (fieldErrors.email) setFocus("email");
+    else if (fieldErrors.password) setFocus("password");
+  };
 
   const [challenge, setChallenge] = useState<TwoFactorChallenge | null>(null);
   const [useRecovery, setUseRecovery] = useState(false);
@@ -238,7 +244,7 @@ export default function LoginPage() {
           <p className="text-sm text-[#A3A3A3] mt-1">Welcome back to AudioBlocks.</p>
         </div>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+        <form onSubmit={handleSubmit(onSubmit, onInvalid)} className="space-y-4" noValidate>
           <div className="flex flex-col">
             <label htmlFor="login-email" className="text-sm font-medium text-white mb-2">
               Email

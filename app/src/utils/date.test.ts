@@ -1,6 +1,17 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { formatDate, DateFormats } from "./date";
 
+describe("formatDate time preset", () => {
+  it("formats a clock time without a date", () => {
+    const out = formatDate("2026-07-24T15:14:00Z", "time", "en-US");
+    expect(out).toMatch(/\d{1,2}:\d{2}\s?(AM|PM)/i);
+  });
+
+  it("returns an empty string for invalid input", () => {
+    expect(formatDate("not-a-date", "time")).toBe("");
+  });
+});
+
 describe("formatDate utility", () => {
   // Pin "now" so relative tests are deterministic.
   const NOW = new Date("2026-07-27T12:00:00Z");

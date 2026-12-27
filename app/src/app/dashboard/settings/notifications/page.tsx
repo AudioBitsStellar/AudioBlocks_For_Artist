@@ -22,6 +22,12 @@ function prefsEqual(a: NotificationPreferences, b: NotificationPreferences): boo
 
 export default function NotificationPreferencesPage() {
   const [prefs, setPrefs] = useState<NotificationPreferences>(DEFAULT_NOTIFICATION_PREFERENCES);
+  // The persisted preferences, tracked separately from the defaults so the
+  // form is only dirty when the user edits what was actually stored. Comparing
+  // against defaults marked every non-default account as unsaved on load.
+  const [savedPrefs, setSavedPrefs] = useState<NotificationPreferences>(
+    DEFAULT_NOTIFICATION_PREFERENCES
+  );
   const [isSaving, setIsSaving] = useState(false);
   const [isHydrated, setIsHydrated] = useState(false);
   const [saveStatus, setSaveStatus] = useState<"idle" | "success">("idle");
@@ -30,11 +36,13 @@ export default function NotificationPreferencesPage() {
   // Hydrate from the service on mount (SSR-safe). Done once so we always
   // paint the same defaults server- and client-side, then upgrade.
   useEffect(() => {
-    setPrefs(loadNotificationPreferences());
+    const stored = loadNotificationPreferences();
+    setPrefs(stored);
+    setSavedPrefs(stored);
     setIsHydrated(true);
   }, []);
 
-  const isDirty = useMemo(() => !prefsEqual(prefs, DEFAULT_NOTIFICATION_PREFERENCES), [prefs]);
+  const isDirty = useMemo(() => !prefsEqual(prefs, savedPrefs), [prefs, savedPrefs]);
 
   const handleToggle = (event: NotificationEventKey, channel: NotificationChannel) => {
     setPrefs((prev) => ({
@@ -75,6 +83,7 @@ export default function NotificationPreferencesPage() {
     try {
       const result = await persistPreferencesToProfile(prefs);
       if (!result.success) throw new Error("Save rejected by profile service.");
+      setSavedPrefs(result.data ?? prefs);
       setSaveStatus("success");
       toast.success("Notification preferences saved.");
     } catch (err) {

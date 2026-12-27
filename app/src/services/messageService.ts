@@ -2,6 +2,7 @@ import { featureFlags } from "@/lib/featureFlags";
 import { loadMock } from "@/__mocks__/loadMock";
 import { getUnreadTotal as getFanUnreadTotal } from "@/services/fanMessagingService";
 import { notifyInboxUnreadChanged } from "@/services/inboxEvents";
+import { formatDate } from "@/utils/date";
 
 export type ConversationType = "fan" | "artist";
 
@@ -104,8 +105,7 @@ export function sendMessage(payload: SendMessagePayload): Message {
 }
 
 export function formatMessageTime(iso: string): string {
-  const date = new Date(iso);
-  return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  return formatDate(iso, "time");
 }
 
 export function formatConversationDate(iso: string): string {
@@ -114,5 +114,5 @@ export function formatConversationDate(iso: string): string {
   const diffDays = Math.floor((now.getTime() - date.getTime()) / (1000 * 60 * 60 * 24));
   if (diffDays === 0) return "Today";
   if (diffDays === 1) return "Yesterday";
-  return date.toLocaleDateString([], { month: "short", day: "numeric" });
+  return formatDate(date, "short");
 }

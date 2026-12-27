@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { submitTakedownRequest, fetchTakedownRequests, TakedownRequestRecord } from '@/services/takedownService';
+import { formatDate } from '@/utils/date';
 
 interface TakedownManagerProps {
   prefilledTrackIdOrUrl?: string;
@@ -171,7 +172,7 @@ export const TakedownManager: React.FC<TakedownManagerProps> = ({ prefilledTrack
                 <div key={req.id} className="p-4 flex items-center justify-between text-sm">
                   <div>
                     <p className="font-semibold font-mono text-xs">{req.infringingTrackIdOrUrl}</p>
-                    <p className="text-xs text-muted mt-1">Submitted on: {new Date(req.submittedAt).toLocaleDateString()}</p>
+                    <p className="text-xs text-muted mt-1">Submitted on: {formatDate(req.submittedAt, 'full')}</p>
                   </div>
                   <span className={`px-2.5 py-1 rounded text-xs font-semibold uppercase ${
                     req.status === 'actioned' ? 'bg-success/10 text-success' :

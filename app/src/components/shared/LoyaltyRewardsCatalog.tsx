@@ -4,6 +4,7 @@ import { FanLoyaltyProgram, LoyaltyProgramConfig } from "@/types";
 import { useLoyaltyProgram } from "@/hooks/useLoyaltyProgram";
 import { useI18n } from "@/context/I18nContext";
 import { Gift, Star } from "lucide-react";
+import { formatDate } from "@/utils/date";
 
 interface LoyaltyRewardsCatalogProps {
   loyaltyProgram: FanLoyaltyProgram | null;
@@ -61,32 +62,32 @@ export default function LoyaltyRewardsCatalog({
               {/* Icon and Title */}
               <div className="flex items-start justify-between mb-3">
                 <div className="flex-1">
-                  <h4 className="font-semibold text-white mb-1">{reward.name}</h4>
-                  <p className="text-xs text-[#A3A3A3]">{reward.description}</p>
+                  <h4 className="font-semibold text-text mb-1">{reward.name}</h4>
+                  <p className="text-xs text-text-muted">{reward.description}</p>
                 </div>
                 {reward.icon ? (
                   <span className="text-2xl ml-2">{reward.icon}</span>
                 ) : (
-                  <Star className="h-5 w-5 text-[#D2045B] ml-2" />
+                  <Star className="h-5 w-5 text-primary ml-2" />
                 )}
               </div>
 
               {/* Benefit Value */}
               {reward.benefitValue && (
-                <div className="mb-3 text-sm font-semibold text-[#D2045B]">
+                <div className="mb-3 text-sm font-semibold text-primary">
                   {reward.benefitValue}
                 </div>
               )}
 
               {/* Category Badge */}
               <div className="mb-4">
-                <span className="text-xs font-medium px-2 py-1 rounded bg-[#2A2A2A] text-[#A3A3A3] capitalize">
+                <span className="text-xs font-medium px-2 py-1 rounded bg-surface-raised text-text-muted capitalize">
                   {reward.category}
                 </span>
               </div>
 
               {/* Points Cost and Button */}
-              <div className="flex items-center justify-between pt-3 border-t border-[#2A2A2A]">
+              <div className="flex items-center justify-between pt-3 border-t border-border">
                 <div className="text-sm">
                   <p className="text-xs text-[#A3A3A3] mb-1">Cost</p>
                   <p className="font-semibold text-white">{formatPoints(reward.pointsCost)}</p>
@@ -101,8 +102,8 @@ export default function LoyaltyRewardsCatalog({
                   </button>
                 ) : (
                   <div className="text-right">
-                    <p className="text-xs text-[#A3A3A3] mb-1">Need</p>
-                    <p className="font-semibold text-[#D2045B]">+{formatPoints(pointsShortfall)}</p>
+                    <p className="text-xs text-text-muted mb-1">Need</p>
+                    <p className="font-semibold text-primary">+{formatPoints(pointsShortfall)}</p>
                   </div>
                 )}
               </div>
@@ -110,7 +111,7 @@ export default function LoyaltyRewardsCatalog({
               {/* Expiration Warning */}
               {reward.expiresAt && (
                 <p className="text-xs text-yellow-500 mt-3">
-                  Expires: {new Date(reward.expiresAt).toLocaleDateString()}
+                  Expires: {formatDate(reward.expiresAt, "full")}
                 </p>
               )}
             </div>

@@ -6,6 +6,8 @@
  * `services/fanMessagingService.ts`.
  */
 
+import { formatDate } from "@/utils/date";
+
 export const MAX_MESSAGE_LENGTH = 1000;
 export const MAX_QUICK_REPLY_LENGTH = 280;
 
@@ -134,11 +136,7 @@ function dayLabel(iso: string, now: Date = new Date()): string {
   const key = dayKey(iso);
   if (key === dayKey(now.toISOString())) return "Today";
   if (key === dayKey(new Date(now.getTime() - 86_400_000).toISOString())) return "Yesterday";
-  return new Date(iso).toLocaleDateString([], {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
+  return formatDate(iso, "full");
 }
 
 /** Splits a thread into day-ordered groups, oldest first. */

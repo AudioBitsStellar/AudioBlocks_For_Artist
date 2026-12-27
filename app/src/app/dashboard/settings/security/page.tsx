@@ -7,6 +7,7 @@ import TwoFactorSetupModal from "@/components/common/modals/TwoFactorSetupModal"
 import Modal from "@/components/shared/Modal";
 import OtpInput from "@/components/shared/OtpInput";
 import { getTwoFactorHint, purgeLegacyTokenStorage, type TwoFactorHint } from "@/api/session";
+import { formatDate } from "@/utils/date";
 import {
   disableTwoFactorWithCode,
   getLoginAlerts,
@@ -244,7 +245,7 @@ export default function SecuritySettingsPage() {
                 <div className="mt-3 flex items-center gap-2 text-xs">
                   {exportJob.status === "completed" ? (
                     <span className="inline-flex items-center gap-1 text-success font-medium">
-                      <CheckCircle2 size={14} /> Ready for download (148 KB) • Requested {new Date(exportJob.requestedAt).toLocaleDateString()}
+                      <CheckCircle2 size={14} /> Ready for download (148 KB) • Requested {formatDate(exportJob.requestedAt, "full")}
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1 text-primary font-medium">
@@ -311,7 +312,7 @@ export default function SecuritySettingsPage() {
                   <p className="font-semibold text-amber-300">Deletion Scheduled</p>
                   <p className="mt-0.5">
                     Your account is currently scheduled for deletion on{" "}
-                    <strong>{new Date(deletionJob.scheduledExecutionAt).toLocaleDateString()}</strong> (14-day grace period). You may cancel this request at any time prior to that date.
+                    <strong>{formatDate(deletionJob.scheduledExecutionAt, "full")}</strong> (14-day grace period). You may cancel this request at any time prior to that date.
                   </p>
                 </div>
               )}

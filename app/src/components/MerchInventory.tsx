@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { analytics } from "@/lib/analytics";
+import { formatDate } from "@/utils/date";
 import { featureFlags } from "@/lib/featureFlags";
 import MockDataBadge from "@/components/MockDataBadge";
 import { useMock } from "@/__mocks__/loadMock";
@@ -335,7 +336,7 @@ export default function MerchInventory() {
                       </span>
                     </td>
                     <td className="px-6 py-4 text-sm text-text-muted">
-                      {new Date(order.createdAt).toLocaleDateString()}
+                      {formatDate(order.createdAt, "full")}
                     </td>
                   </tr>
                 ))}

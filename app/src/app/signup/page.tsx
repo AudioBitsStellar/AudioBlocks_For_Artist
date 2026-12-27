@@ -26,10 +26,18 @@ export default function SignupPage() {
   const {
     register,
     handleSubmit,
-    formState: { errors, isSubmitting, isValid },
+    setFocus,
+    formState: { errors, isSubmitting },
   } = useForm<SignupFormValues>({
     mode: "onChange",
   });
+
+  const onInvalid = (fieldErrors: Partial<Record<keyof SignupFormValues, unknown>>) => {
+    const firstInvalidField = (
+      ["name", "username", "email", "password", "termsAccepted"] as const
+    ).find((field) => fieldErrors[field]);
+    if (firstInvalidField) setFocus(firstInvalidField);
+  };
 
   const onSubmit = async (data: SignupFormValues) => {
     try {
@@ -68,7 +76,9 @@ export default function SignupPage() {
   };
 
   const isBusy = isSubmitting || registerMutation.isPending;
-  const isSubmitDisabled = !isValid || isBusy;
+  // Keep the button enabled while fields are invalid so submitting shows the
+  // field errors (and moves focus to the first one) instead of doing nothing.
+  const isSubmitDisabled = isBusy;
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-black px-4">
@@ -83,7 +93,7 @@ export default function SignupPage() {
           </p>
         </div>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+        <form onSubmit={handleSubmit(onSubmit, onInvalid)} className="space-y-4" noValidate>
           <div className="flex flex-col">
             <label htmlFor="signup-name" className="text-sm font-medium text-white mb-2">
               Display name <span className="text-red-500">*</span>
